@@ -1,0 +1,232 @@
+"""Command-line and stdio entry points for SliceHelm."""
+
+import argparse
+import importlib
+import importlib.util
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+from storage import initialized, locked_state, read_state
+from workflow import execute, packet, register, summary
+
+MODULES = ("dashboard", "knowledge", "integrations", "evidence")
+PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
+MAX_FRAME = 64 * 1024
+MAX_RESULT = 256 * 1024
+EXAMPLE = [
+    {
+        "id": "EXPORT-01", "title": "Export filtered orders as CSV", "status": "backlog",
+        "parentId": None, "blockedBy": [],
+        "acceptance": "Apply a status filter, export CSV, and verify only matching rows.",
+        "source": "example", "url": None,
+    },
+    {
+        "id": "EXPORT-01.1", "title": "Verify CSV reflects the selected filter", "status": "backlog",
+        "parentId": "EXPORT-01", "blockedBy": [],
+        "acceptance": "Use matching and nonmatching orders and check the downloaded rows.",
+        "source": "example", "url": None,
+    },
+]
+TOOLS = {
+    "search": ("Search the approved local index for literal project text.", {
+        "query": {"type": "string", "minLength": 1, "maxLength": 256},
+    }),
+    "status": ("Read a summary of this project's local delivery cards.", {}),
+    "packet": ("Read one exact parent slice and its blockers.", {
+        "id": {"type": "string", "minLength": 1, "maxLength": 80},
+    }),
+}
+
+
+def _root(path):
+    root = Path(path).resolve(strict=True)
+    if not root.is_dir():
+        raise ValueError("Root must be an existing directory.")
+    return root
+
+
+def _tool_call(root, params):
+    if root is None or not initialized(root):
+        raise ValueError("Launch MCP with an explicitly approved, initialized project root.")
+    name = params.get("name")
+    if not isinstance(name, str) or name not in TOOLS:
+        raise ValueError("Unknown read-only tool.")
+    args = params.get("arguments", {})
+    properties = TOOLS[name][1]
+    if not isinstance(args, dict) or set(args) != set(properties):
+        raise ValueError("Supply only the documented tool arguments.")
+    for key, specification in properties.items():
+        value = args[key]
+        if not isinstance(value, str) or not value.strip() or len(value) > specification["maxLength"]:
+            raise ValueError(f"Invalid argument: {key}.")
+    if name == "search":
+        knowledge = importlib.import_module("knowledge")
+        return knowledge.search(root, args["query"], limit=5)
+    state = read_state(root)
+    return summary(state) if name == "status" else packet(state, args["id"])
+
+
+def _tool_catalog():
+    return [
+        {
+            "name": name, "description": description,
+            "inputSchema": {
+                "type": "object", "properties": properties, "required": list(properties),
+                "additionalProperties": False,
+            },
+            "annotations": {"readOnlyHint": True, "openWorldHint": False},
+        }
+        for name, (description, properties) in TOOLS.items()
+    ]
+
+
+def _write_message(message):
+    payload = json.dumps(message, ensure_ascii=True).encode("ascii")
+    sys.stdout.buffer.write(payload + b"\n")
+    sys.stdout.buffer.flush()
+
+
+def _error(request_id, code, message):
+    _write_message({"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}})
+
+
+def mcp(root):
+    while True:
+        raw = sys.stdin.buffer.readline(MAX_FRAME + 1)
+        if not raw:
+            return
+        if len(raw) > MAX_FRAME:
+            while raw and not raw.endswith(b"\n"):
+                raw = sys.stdin.buffer.readline(MAX_FRAME + 1)
+            _error(None, -32700, "Request exceeds the size limit.")
+            continue
+        try:
+            message = json.loads(raw)
+        except (ValueError, RecursionError):
+            _error(None, -32700, "Invalid JSON.")
+            continue
+        if (
+            not isinstance(message, dict)
+            or message.get("jsonrpc") != "2.0"
+            or not isinstance(message.get("method"), str)
+        ):
+            _error(None, -32600, "Invalid request.")
+            continue
+        if "id" not in message:
+            continue
+        request_id = message["id"]
+        if type(request_id) not in (int, str):
+            _error(None, -32600, "Invalid request ID.")
+            continue
+        method = message["method"]
+        params = message.get("params", {})
+        if not isinstance(params, dict):
+            _error(request_id, -32602, "Expected object parameters.")
+            continue
+        if method == "initialize":
+            requested = params.get("protocolVersion")
+            result = {
+                "protocolVersion": requested if requested in PROTOCOLS else PROTOCOLS[-1],
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": "slicehelm", "version": "1.0.0"},
+            }
+        elif method == "ping":
+            result = {}
+        elif method == "tools/list":
+            result = {"tools": _tool_catalog()}
+        elif method == "tools/call":
+            try:
+                if root is None:
+                    result = {
+                        "content": [{"type": "text", "text": "Configure an approved project with --root or DELIVERY_KIT_ROOT."}],
+                        "isError": True,
+                    }
+                    _write_message({"jsonrpc": "2.0", "id": request_id, "result": result})
+                    continue
+                data = json.dumps(_tool_call(root, params), ensure_ascii=True)
+                if len(data) > MAX_RESULT:
+                    raise ValueError("Result exceeds the size limit.")
+                result = {"content": [{"type": "text", "text": data}], "isError": False}
+            except (ImportError, OSError, ValueError, KeyError, TypeError, RecursionError):
+                result = {
+                    "content": [{"type": "text", "text": "Tool request failed. Check arguments and local project state."}],
+                    "isError": True,
+                }
+        else:
+            _error(request_id, -32601, "Unknown method.")
+            continue
+        _write_message({"jsonrpc": "2.0", "id": request_id, "result": result})
+
+
+def _forward(argv):
+    root_parser = argparse.ArgumentParser(add_help=False)
+    root_parser.add_argument("--root", default=".")
+    args, remainder = root_parser.parse_known_args(argv[1:])
+    module = importlib.import_module(argv[0])
+    return module.run(_root(args.root), remainder) or 0
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    try:
+        if argv and argv[0] in MODULES:
+            return _forward(argv)
+        cli = argparse.ArgumentParser(description=__doc__)
+        cli.add_argument("--root", default=".", help="existing target project directory")
+        parsers = cli.add_subparsers(dest="command", required=True)
+        for command, help_text in (
+            ("init", "initialize local state without overwriting existing state"),
+            ("doctor", "check local runtime and optional dependencies"),
+            ("mcp", "serve project-scoped read-only tools over stdio"),
+        ):
+            parsers.add_parser(command, help=help_text)
+        parsers.choices["init"].add_argument("--empty", action="store_true", help="skip the worked example")
+        for command in MODULES:
+            parsers.add_parser(command, help=f"run {command}")
+        register(parsers)
+        # Accept --root both before the command and after it.
+        root_parser = argparse.ArgumentParser(add_help=False)
+        root_parser.add_argument("--root")
+        options, commands = root_parser.parse_known_args(argv)
+        if commands and commands[0] in MODULES:
+            forward = commands
+            if options.root is not None:
+                forward = [commands[0], "--root", options.root, *commands[1:]]
+            return _forward(forward)
+        args = cli.parse_args(commands)
+        if args.command == "mcp":
+            root_path = options.root or os.environ.get("DELIVERY_KIT_ROOT")
+            if root_path and not Path(root_path).is_absolute():
+                raise ValueError("Use an absolute approved project path for MCP.")
+            mcp(_root(root_path) if root_path else None)
+            return 0
+        root = _root(options.root or ".")
+        if args.command == "init":
+            with locked_state(root) as state:
+                new = not initialized(root)
+                if new and not args.empty:
+                    state["issues"].extend(EXAMPLE)
+            result = {"initialized": True, "exampleAdded": new and not args.empty}
+        elif args.command == "doctor":
+            result = {
+                "python": ".".join(map(str, sys.version_info[:3])),
+                "initialized": initialized(root),
+                "optionalCommands": {tool: bool(shutil.which(tool)) for tool in ("git", "gh", "graphrag")},
+                "modules": {name: importlib.util.find_spec(name) is not None for name in MODULES},
+            }
+        else:
+            result = execute(root, args)
+        print(json.dumps(result, ensure_ascii=True, indent=2))
+        return 2 if args.command == "start" and not result["started"] else 0
+    except (ImportError, OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"SliceHelm: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    if sys.version_info < (3, 10):
+        sys.exit("Python 3.10 or newer is required.")
+    sys.exit(main())

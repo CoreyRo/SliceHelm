@@ -1,10 +1,10 @@
 # GraphRAG and MCP for project knowledge
 
-Use this optional guide when plain search repeatedly misses relationships across project notes or when readers need a synthesis of many sources. Plain search remains the quickest way to find an exact key, phrase, or ruling. Compare retrieval approaches against known answers and source citations before introducing indexing cost or another service. This kit documents the setup and interface. The examples use synthetic data.
+Use this optional guide when plain search repeatedly misses relationships across project notes or when readers need a synthesis of many sources. Plain search remains the quickest way to find an exact key, phrase, or ruling. Compare retrieval approaches against known answers and source citations before introducing indexing cost or another service. The kit includes a local literal index and a read-only MCP server. Its optional Microsoft GraphRAG workflow invokes a separately configured executable with reviewed project files. The examples below use synthetic data. For the runtime commands and allowed inputs, see [project knowledge](KNOWLEDGE.md).
 
 ## Try GraphRAG on three synthetic notes
 
-In a scratch directory, activate a Python virtual environment that meets the current requirements, then install and initialize GraphRAG. [GraphRAG quickstart](https://microsoft.github.io/graphrag/get_started/) · [Initialization options](https://microsoft.github.io/graphrag/config/init/)
+In a scratch directory, create an isolated environment with `python -m venv .venv` using a supported Python version. Activate it with `source .venv/bin/activate` on macOS or Linux, or `.venv\Scripts\Activate.ps1` in PowerShell. Install and initialize GraphRAG within that environment. [GraphRAG quickstart](https://microsoft.github.io/graphrag/get_started/) · [Initialization options](https://microsoft.github.io/graphrag/config/init/)
 
 ```sh
 python -m pip install graphrag
@@ -33,7 +33,7 @@ Use a dry run to inspect configuration without executing pipeline steps. If the 
 graphrag index --root ./graphrag-demo --dry-run
 ```
 
-After the provider and cost decision, a full index and these example queries are the next steps. [GraphRAG CLI](https://microsoft.github.io/graphrag/cli/)
+Before approving a provider, confirm what text will leave your machine and set a provider-side spending limit or quota where supported. Start with one index of the three synthetic rows. Check usage before rerunning the index or pointing it at a larger corpus. Once you approve the provider and cost, build the index and try these queries. [GraphRAG CLI](https://microsoft.github.io/graphrag/cli/)
 
 ```sh
 graphrag index --root ./graphrag-demo
@@ -47,7 +47,11 @@ graphrag query --root ./graphrag-demo --method global 'What common reporting con
 - **Local** combines related graph entities with supporting source chunks. Try it when a question about one feature crosses several notes. [GraphRAG local search](https://microsoft.github.io/graphrag/query/local_search/)
 - **Global** combines responses from community summaries in a map-reduce process. Try it for themes across the corpus when the added latency and resource cost are warranted. The tiny fixture illustrates the question shape. Evaluate quality and cost with an authorized representative corpus before adopting it. [GraphRAG global search](https://microsoft.github.io/graphrag/query/global_search/)
 
-## Expose a read-only MCP tool
+## Connect the kit's MCP server
+
+Configure a local stdio server in your MCP host. Set the command to `python` and the arguments to `-B`, the absolute path to the kit's `runtime/kit.py`, `mcp`, `--root`, and the absolute path to your approved, initialized project. Reopen the host session if it only loads configuration at startup. Verify that it lists `status`, `packet`, and `search`. Build the project index from reviewed files with the CLI before trying `search`. This server queries the local literal index. Use the separate CLI workflow for graph queries. [Runtime MCP](RUNTIME.md) · [Project knowledge](KNOWLEDGE.md)
+
+## Example custom read-only MCP tool
 
 This is an illustrative contract and host/client wiring. An implementation would need an MCP server, a search backend, and host configuration. A host's MCP client connects to the approved server using a supported transport. It discovers the tool with `tools/list`, then invokes it with `tools/call`, passing the name and arguments. The server validates arguments and enforces access before searching. It returns matching excerpts and provenance for the host to display. [MCP architecture and tool exchange](https://modelcontextprotocol.io/docs/learn/architecture)
 

@@ -1,0 +1,15 @@
+---
+name: slice-operations
+description: Resolve a Start command for one software delivery slice, verify all cards before implementation, and close against integrated acceptance.
+---
+
+# Slice operations
+
+Use when asked to start, steer, or close a named slice. Read its parent, linked decisions, all children, dependencies, and current approval state. A slice is a user-observable outcome with an end-to-end acceptance scenario.
+
+1. Resolve `Start <key>` to one exact parent key or parent record ID. Verify the match and present the scoped outcome, exclusions, and blockers. Flag ambiguity before editing. Keep siblings, unmet prerequisites, and related milestones outside the authorization.
+2. Before implementation, reconcile all child cards against the parent scenario. Each card needs a deliverable, acceptance checks and relevant negative cases, owner or assignment status, and genuine dependencies. Include how integrated QA, applicable regression, build validation, user acceptance, and feedback will be collected. Verify the complete set in the project's designated tracker or planning record. Resolve gaps within authorized scope, or report the blocker.
+3. Isolate the work on one slice branch and review request when using a branch-based workflow. Protect unrelated working changes. Update affected cards and dependency records during work. Recheck the relevant scope when feedback or a blocker changes it and obtain authorization for additions.
+4. Card owners perform brief acceptance and code-quality checks. Verify the assembled slice against the parent workflow and record the results, including any pending acceptance. Reconcile the parent, children, dependencies, and evidence before setting final status. Return to the prior pause and await authorization for the next slice.
+
+For `Start EXPORT-01`, verify the filter mapping, CSV response, and download controls are covered. If authorized export access has not been decided and blocks delivery, record the dependency and stop the start. When ready, verify a user can export the current filtered orders and that the file contains only permitted rows.

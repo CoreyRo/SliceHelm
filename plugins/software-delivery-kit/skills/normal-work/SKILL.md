@@ -1,0 +1,15 @@
+---
+name: normal-work
+description: Run routine software assignments with small context, direct execution, and limited parallel work where authorized.
+---
+
+# Normal Work
+
+Use for everyday requests, routine fixes, and scoped delivery. Start with the requested result, the closest governing instructions, and the relevant source or card.
+
+1. Take the most direct route. Handle dependent steps in order and divide work only when independent outputs clearly reduce elapsed time or risk.
+2. Where delegation is authorized and useful, choose the fewest workers needed within the project limit. Give each worker only the role-specific facts needed to execute, including editable scope, dependencies, restricted actions, acceptance criteria, and reporting expectations.
+3. Assign exclusive write ownership, including shared configuration and generated outputs. Reserve exclusive access to resources where concurrent use would invalidate results. If only one executor is available, sequence the tasks.
+4. Run focused checks during changes and report meaningful progress, ownership conflicts, or blockers when they occur. Collect handoffs, confirm work stopped, and use the scope's agreed verification before closing.
+
+For `EXPORT-01`, a single executor can implement a small export change and run the focused checks. A separate review can run in parallel if it uses a stable revision and requires no competing edits.

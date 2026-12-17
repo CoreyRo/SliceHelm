@@ -1,0 +1,34 @@
+# Optional tracker integrations
+
+SliceHelm works offline. Initialize a project with `kit.py init` and use its local task commands or the [slice template](Templates/Slice.md). For each manual card, record the tracker ID or URL, acceptance criteria, and verified blockers. Keep the tracker authoritative when one exists.
+
+If your Codex session already has an approved GitHub or Linear connected app, ask Codex to discover its available read tools, confirm the exact repository or project, and read only that scope. This is a manual workflow. A standalone Python process cannot discover or reuse the host session's connected-app grant. If the tools are unavailable, use local cards or explicitly approve direct API reads as described below.
+
+## Direct API setup
+
+Run the following from the kit checkout. Pass the real delivery workspace with `--root`, or use `--root .` when the checkout is itself the delivery workspace. Inject credentials into the process environment through your shell or secret manager. Treat repository names, project UUIDs, and the target workspace as separate choices. Each sync command requires `--allow-network` and an exact scope.
+
+| Provider | Environment variable | Approved scope and permissions |
+| --- | --- | --- |
+| GitHub | `GITHUB_TOKEN` | Use the exact `OWNER/REPO` and a fine-grained credential scoped to that repository with **Issues: Read-only**. The adapter reads GitHub Cloud repository issues, excluding pull requests. [GitHub Issues API](https://docs.github.com/en/rest/issues/issues#list-repository-issues) |
+| Linear | `LINEAR_API_KEY` | Use a personal API key with read access limited to the relevant teams where supported. In the approved project, use **Copy model UUID** from Linear's command menu. Use that UUID for `--scope`. [Linear GraphQL and authentication](https://linear.app/developers/graphql) |
+
+```sh
+python -B plugins/software-delivery-kit/runtime/kit.py init --empty --root .
+python -B plugins/software-delivery-kit/runtime/kit.py integrations status --root .
+python -B plugins/software-delivery-kit/runtime/kit.py integrations sync github --scope OWNER/REPO --allow-network --root .
+python -B plugins/software-delivery-kit/runtime/kit.py integrations sync linear --scope PROJECT_UUID --allow-network --root .
+```
+
+The credential variables supply request headers only. Keep tokens out of command arguments, project files, and chats. The client uses HTTPS at fixed provider hosts and declines redirects. Linear uses an HTTP POST carrying a GraphQL read query. Both providers' responses are checked against the approved scope. The CLI reports only cache metadata, counts, credential presence, and sanitized failures. The local state contains selected issue content, which may be confidential. Keep `.delivery-kit/` out of shared commits and exports unless the content is approved for sharing.
+
+## Cache and recovery
+
+- The first sync and any sync at least 24 hours after the last full pull refresh the entire scope. Add `--full` for an immediate reconciliation of removed, archived, or moved records. Use a credential with complete read visibility into the approved scope. A full refresh reflects the records visible to that credential.
+- Other refreshes query records updated since the previous successful sync started, with a two-minute overlap. The scope's prior records, local cards, and snapshots of other scopes survive. Each scoped import commits only after all pages succeed. If a page fails or a competing sync saves first, retry after checking the error. Any existing snapshot remains readable.
+- `integrations status` works offline and shows the last successful sync and full-refresh times. It marks a scope stale after one hour. This age describes when the cache was fetched. Confirm current details in the tracker before starting work.
+- Imported rows use stable provider-prefixed local IDs and carry the provider issue number or Linear issue key and URL. They are cached copies. Keep local delivery decisions on local cards because refreshes can overwrite edits to imported rows.
+- The GitHub adapter imports issue title, body, URL, and coarse open or closed status. Linear adds same-project parent links and maps workflow state types. Remote blockers, GitHub sub-issues and Projects fields, comments, assignees, and milestones require confirmation in the source tracker. The cache stores up to 4,000 characters of issue text as reference. Use the source and the approved delivery card for actual acceptance criteria.
+- A fetch stops at 100 pages of 50 rows and rejects individual responses above 4 MiB. The shared local state has its own 8 MiB limit. For scopes beyond those limits, use approved connector reads or record the approved slice manually.
+
+Development verification uses mocked providers. Live account access should be verified separately in the intended environment.
