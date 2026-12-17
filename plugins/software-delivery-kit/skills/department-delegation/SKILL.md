@@ -8,7 +8,7 @@ description: Assign scoped software work to functional owners and collect eviden
 Use when coordinating a requested assignment across established specialties. Read the parent outcome, current owners, affected interfaces, and acceptance criteria. Where the project has no formal departments, use the existing owners of the affected components.
 
 1. Find the owner accountable for each output. Preserve explicit approvals, pauses, and the agreed execution limit. Refer unresolved ownership or scope conflicts to the coordinator.
-2. Give the assignee a compact brief with the parent and card keys, outcome, permitted files and resources, input contracts, dependencies, checks, and expected handoff. Use one writer per path or exclusive resource. Share decision links and relevant excerpts instead of sending unrelated history.
+2. Give the assignee a compact brief with the parent and card keys, outcome, permitted files and resources, input contracts, dependencies, checks, and expected handoff. Use one writer per path or exclusive resource. Share decision links, relevant excerpts, and the saved integration choices that affect the worker. Use the selected tracker and agreed project channel. Skip dashboard reporting when `dashboard=off`.
 3. Have workers report at assignment start, blocker or scope change, milestone handoff, and completion. Use any cadence the project already requires. Keep further allocation with the coordinator unless the user delegates that authority.
 4. Collect changed paths, checks and results, evidence references, limitations, and released resources. Review the handoff against the original brief before reporting completion.
 

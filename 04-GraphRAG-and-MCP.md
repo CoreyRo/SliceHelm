@@ -1,6 +1,8 @@
 # GraphRAG and MCP for project knowledge
 
-Use this optional guide when plain search repeatedly misses relationships across project notes or when readers need a synthesis of many sources. Plain search remains the quickest way to find an exact key, phrase, or ruling. Compare retrieval approaches against known answers and source citations before introducing indexing cost or another service. The kit includes a local literal index and a read-only MCP server. Its optional Microsoft GraphRAG workflow invokes a separately configured executable with reviewed project files. The examples below use synthetic data. For the runtime commands and allowed inputs, see [project knowledge](KNOWLEDGE.md).
+During SliceHelm setup, the Coordinator offers three choices for Microsoft GraphRAG. Set up locally now, connect an approved existing backend, or defer. Wait for a choice before configuring or connecting the graph workflow. Follow the project allowlist review, private model configuration, receipt validation, and scoped test query in the [project knowledge guide](KNOWLEDGE.md#guided-local-graphrag-setup). For the full setup choices, see the [installation guide](INSTALL.md#choose-project-knowledge-setup).
+
+GraphRAG helps when questions cross several project notes or need a synthesis. Plain search finds an exact key, phrase, or ruling. The kit exposes its local literal index through a read-only MCP server. Its graph workflow calls a separately configured executable with reviewed project files. The synthetic exercise below uses GraphRAG directly. Use the project knowledge guide for the SliceHelm wrapper and its index receipt.
 
 ## Try GraphRAG on three synthetic notes
 

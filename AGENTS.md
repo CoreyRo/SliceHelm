@@ -1,10 +1,20 @@
 # AGENTS.md
 
+## Coordinator chat
+
+During SliceHelm setup, establish the current chat as the project's primary Coordinator and tell the project owner to return to it for subsequent project requests. At initialization and resume, ensure the primary Coordinator title has exactly one leading ⭐. Follow the [project administration skill](.agents/skills/project-administration/SKILL.md) for supported title handling and the [project knowledge skill](.agents/skills/project-knowledge/SKILL.md) for the selected GraphRAG route.
+
+## Project preferences
+
+Before setup, collect the five choices in one prompt and save them using the [setup skill](plugins/software-delivery-kit/skills/delivery-kit-setup/SKILL.md). On resume, read `.delivery-kit/preferences.json` before using an integration. Use the setup skill's reconfiguration instructions when the owner asks to change choices.
+
+Use [Markdown Kanban](.agents/skills/markdown-kanban/SKILL.md) with the root `SLICEHELM-CARDS.md` for `tracker=markdown`, or the approved Linear project for `tracker=linear`. Skip GitHub project actions and PR handling when `github=off`. Local Git still works. Skip dashboard generation and reporting when `dashboard=off` and MCP configuration and calls when `mcp=off`. With `graphrag=defer`, use direct or local literal search. Obtain separate authorization before remote project actions, provider setup, data disclosure, or cost. Leave credentials to the owner.
+
 ## Project workflow
 
 - Read the project's README and any instructions for the files you will touch. Keep this kit's defaults subordinate to established project rules and the user's authorized scope.
-- Start with one end-to-end user outcome. Identify the normal entry point, the expected result, known exclusions, and an observable acceptance check. If the project uses a tracker, follow its ownership, approval, and status conventions.
-- Keep work small and preserve existing changes. Assign independent work only when approved, with clear ownership and dependencies.
+- Start with one end-to-end user outcome. Identify the normal entry point, the expected result, known exclusions, and an observable acceptance check. Follow the selected tracker and its ownership, approval, and status conventions.
+- Keep work small and preserve existing changes. Assign independent work only when approved, with clear ownership and dependencies. SliceHelm Normal Work allows up to four active subagents per chat. Explicit Swarm may use all seven when useful at the recommended capacity, or a higher configured limit. Codex host defaults can vary. Always apply stricter user or host limits.
 - Run the project's focused checks for the affected behavior. Once the slice is integrated, exercise the real user workflow and run the project's applicable regression and build checks. Record the revision, commands, results, and any missing evidence.
 - Follow the project's review, merge, and release controls. Treat an authorization for one step as limited to that step.
 - When editing this kit, preserve generic examples and attribution, check relative links and skill frontmatter, and run `python -B -m unittest discover -s tests -v` when changing the installer.

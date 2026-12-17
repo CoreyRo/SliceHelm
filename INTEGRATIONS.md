@@ -1,12 +1,12 @@
 # Optional tracker integrations
 
-SliceHelm works offline. Initialize a project with `kit.py init` and use its local task commands or the [slice template](Templates/Slice.md). For each manual card, record the tracker ID or URL, acceptance criteria, and verified blockers. Keep the tracker authoritative when one exists.
+SliceHelm defaults to Markdown tracking in `SLICEHELM-CARDS.md` at the project root. Record the approved slice, card IDs, acceptance criteria, and verified blockers there. Use [Markdown Kanban](.agents/skills/markdown-kanban/SKILL.md) and the [slice template](Templates/Slice.md). With `tracker=linear`, confirm access to the intended Linear project and keep that project authoritative. GitHub is a separate integration and defaults to off. Read `.delivery-kit/preferences.json` before using an integration and skip disabled integrations. Ask the Coordinator to change choices using the [setup guide](INSTALL.md#run-the-python-installer).
 
-If your Codex session already has an approved GitHub or Linear connected app, ask Codex to discover its available read tools, confirm the exact repository or project, and read only that scope. This is a manual workflow. A standalone Python process cannot discover or reuse the host session's connected-app grant. If the tools are unavailable, use local cards or explicitly approve direct API reads as described below.
+If the integration is selected and your Codex session already has an approved GitHub or Linear connected app, ask Codex to discover its available read tools, confirm the exact repository or project, and read only that scope. This is a manual workflow. A standalone Python process cannot discover or reuse the host session's connected-app grant. If the tools are unavailable, use local cards or explicitly approve direct API reads as described below.
 
 ## Direct API setup
 
-Run the following from the kit checkout. Pass the real delivery workspace with `--root`, or use `--root .` when the checkout is itself the delivery workspace. Inject credentials into the process environment through your shell or secret manager. Treat repository names, project UUIDs, and the target workspace as separate choices. Each sync command requires `--allow-network` and an exact scope.
+With `github=on` or `tracker=linear`, run only the sync for the enabled provider and approved scope. Run the following from the kit checkout. Pass the real delivery workspace with `--root`, or use `--root .` when the checkout is itself the delivery workspace. Inject credentials into the process environment through your shell or secret manager. Treat repository names, project UUIDs, and the target workspace as separate choices. Each sync command requires `--allow-network` and an exact scope.
 
 | Provider | Environment variable | Approved scope and permissions |
 | --- | --- | --- |

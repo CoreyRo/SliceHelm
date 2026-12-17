@@ -4,7 +4,7 @@ Created by Corey Rodems ([@CoreyRo](https://github.com/CoreyRo)).
 
 SliceHelm uses the MIT license. See [LICENSE](LICENSE) for the project license.
 
-SliceHelm includes seven original workflow skills. They are `project-administration`, `normal-work`, `swarm`, `department-delegation`, `slice-operations`, `project-knowledge`, and `verification-evidence`. The project also provides its own setup and onboarding instructions, templates, and plugin. See the [setup guide](01-Setup.md).
+SliceHelm includes nine original workflow skills: `project-administration`, `normal-work`, `swarm`, `department-delegation`, `slice-operations`, `project-knowledge`, `verification-evidence`, `slicehelm-update`, and `markdown-kanban`. It also provides separate setup and onboarding instructions, templates, and a plugin. See the [setup guide](01-Setup.md).
 
 ## Tools and references
 

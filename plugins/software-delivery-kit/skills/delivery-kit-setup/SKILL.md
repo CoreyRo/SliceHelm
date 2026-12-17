@@ -1,6 +1,6 @@
 ---
 name: delivery-kit-setup
-description: Set up SliceHelm in the approved current project from a verified temporary clone of its public repository.
+description: Set up or reconfigure SliceHelm in the approved current project with the owner's tracker and integration choices.
 ---
 
 # Set up SliceHelm
@@ -10,7 +10,32 @@ Paste this prompt into Codex with the intended project open.
 ```text
 Set up SliceHelm in the current project. Identify the project root, read its README and project instructions, and use the absolute path to that approved root as the installer target. If the root is ambiguous, ask me to identify it.
 
-Create a unique temporary directory outside the target project and clone https://github.com/CoreyRo/SliceHelm.git into it. Verify the clone's Git root and confirm its origin is exactly https://github.com/CoreyRo/SliceHelm.git. Review the clone's install.py and INSTALL.md. From that clone, run python install.py with the approved project root as its positional target and --setup as the flag. Keep all installation changes in the approved project. Preserve existing guidance and settings, and report any setup conflict.
+Before running setup, ask me to choose all five preferences in one prompt and wait for my choices or approval of the defaults. Present these options together:
+- Tracker: Markdown Kanban (default, markdown) or Linear (linear).
+- GitHub project integration: off (default) or on.
+- Dashboard: off (default) or on.
+- Local MCP: on (default) or off.
+- Microsoft GraphRAG: isolated local setup (local), an approved existing backend (existing), or defer (default).
 
-Confirm the installed runtime's doctor command reports initialized as true. Inspect the project's .codex/config.toml and confirm the SliceHelm MCP server launches the installed runtime with an explicit root pointing to this project. Tell me how to use Codex's project trust controls and open a fresh session so Codex can load that MCP server. Leave optional external connections for me to authorize.
+Make this chat the project's primary Coordinator and tell me to send subsequent project requests here. At setup and resume, ensure its title has exactly one leading ⭐, using mcp__codex_app__set_thread_title if supported and needed. Preserve the rest of the title and keep worker titles unchanged. If the title tool is unavailable or fails on the first attempt, give me the manual sidebar rename instructions and continue.
+
+Create a unique temporary directory outside the target project and clone https://github.com/CoreyRo/SliceHelm.git into it. Verify the clone's Git root and confirm its origin is exactly https://github.com/CoreyRo/SliceHelm.git. Review the clone's install.py and INSTALL.md. From the clone, run python install.py "TARGET" --setup, replacing TARGET with the approved absolute project root. Use python install.py "TARGET" --setup --no-mcp if MCP is off. Keep installation changes in the approved project. Preserve existing guidance and settings, and report any setup conflict.
+
+From the target root, save the actual five selected values. For the default choices, run:
+python .delivery-kit/runtime/preferences.py --root "TARGET" --tracker markdown --github off --dashboard off --mcp on --graphrag defer
+
+This records five string selections in .delivery-kit/preferences.json. With the Markdown tracker, confirm that SLICEHELM-CARDS.md is present at the project root and use the markdown-kanban skill for tracker operations. With Linear, use the separately approved project. Verify the saved choices with:
+python .delivery-kit/runtime/preferences.py --root "TARGET" --show
+
+Confirm the installed runtime's doctor command reports initialized as true. When MCP is on, inspect the project's .codex/config.toml and confirm the SliceHelm MCP server launches the installed runtime with an explicit root pointing to this project. Tell me how to use Codex's project trust controls and open a fresh session so Codex can load that MCP server. When MCP is off, skip MCP configuration, probes, and calls.
+
+Leave disabled integrations idle. With GitHub off, use local Git as needed and skip GitHub project actions, sync, and PRs. With dashboard off, skip dashboard generation and reporting. Use direct source search or local literal search when GraphRAG is deferred, pending, or blocked. A saved selection establishes my workflow preference. Get separate authorization for remote project actions, provider setup, data disclosure, or possible cost. Leave credentials to me.
+
+For approved GraphRAG work, follow the project-knowledge skill. Confirm the allowlist, run a real index and smoke query against the approved corpus, and check the result against its sources. Report GraphRAG as verified only after both steps succeed.
 ```
+
+## Resume or reconfigure
+
+On resume, read `.delivery-kit/preferences.json` before using any integration. The `--show` command validates and displays it without writing. If an older setup lacks the profile, collect the five choices together before enabling optional actions.
+
+When the owner requests a preference change, read the existing selections and confirm the requested changes. Keep unspecified values. From the target root, run the preferences command again with `--reconfigure` and all five resulting values. Reread with `--show` and follow the resulting profile. Confirm any tracker migration separately and preserve the prior records. A preference update alone updates the profile and can create the Markdown board. Apply any authorized project-local integration configuration changes separately. In particular, skip MCP operations under the new profile when MCP is off, and verify explicitly approved project-local MCP configuration before using it when switched on.

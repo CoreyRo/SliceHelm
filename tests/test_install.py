@@ -33,13 +33,13 @@ class InstallerTests(unittest.TestCase):
     def test_fresh_dry_run_install_and_repeat(self):
         self.assertIn("Would create:", self.run_install(dry_run=True))
         self.assertEqual(list(self.target.iterdir()), [])
-        self.assertEqual(self.run_install().count("Created:"), 8)
+        self.assertEqual(self.run_install().count("Created:"), len(install.ALLOWLIST))
         installed = {path.relative_to(self.target) for path in self.target.rglob("*") if path.is_file()}
         self.assertEqual(installed, set(install.ALLOWLIST))
         for path in installed:
             self.assertEqual((self.target / path).read_bytes(), (self.source / path).read_bytes())
         stamps = {path: (self.target / path).stat().st_mtime_ns for path in installed}
-        self.assertEqual(self.run_install().count("Already present:"), 8)
+        self.assertEqual(self.run_install().count("Already present:"), len(install.ALLOWLIST))
         self.assertEqual(stamps, {path: (self.target / path).stat().st_mtime_ns for path in installed})
 
     def test_preserves_existing_instructions_and_installs_companion(self):
@@ -49,7 +49,7 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(existing.read_bytes(), b"Project instructions")
         companion = self.target / install.COMPANION
         self.assertEqual(companion.read_bytes(), (self.source / install.INSTRUCTIONS).read_bytes())
-        self.assertEqual(self.run_install().count("Already present:"), 8)
+        self.assertEqual(self.run_install().count("Already present:"), len(install.ALLOWLIST))
 
     def test_aborts_before_writing_when_skill_conflicts(self):
         conflicting_skill = self.target / install.SKILL_FILES[-1]

@@ -15,12 +15,15 @@ import stat
 import sys
 
 
+NEW_SKILLS = ("markdown-kanban", "slicehelm-update")
 SKILLS = (
     "department-delegation",
+    "markdown-kanban",
     "normal-work",
     "project-administration",
     "project-knowledge",
     "slice-operations",
+    "slicehelm-update",
     "swarm",
     "verification-evidence",
 )
@@ -101,14 +104,51 @@ def install(source, target, *, dry_run, files=None):
             print(f"Created: {relative}")
 
 
-RUNTIME = ("dashboard", "evidence", "integrations", "kit", "knowledge", "storage", "workflow")
+RUNTIME = ("dashboard", "evidence", "integrations", "kit", "knowledge", "preferences", "storage", "workflow")
 PROJECT_KIT = Path(".delivery-kit")
+PREFERENCES_SCRIPT = PROJECT_KIT / "runtime" / "preferences.py"
 PROJECT_MARKETPLACE = Path(".agents", "plugins", "marketplace.json")
 PROJECT_CONFIG = Path(".codex", "config.toml")
 CHECKSUM = re.compile(r"[a-f0-9]{64}")
 COMMIT = re.compile(r"[a-f0-9]{40}")
 ARCHIVE_LIMIT = 20 * 1024 * 1024
 FILE_LIMIT = 1024 * 1024
+ONBOARDING_HANDOFF = """
+Start the Coordinator chat title with the star symbol ({star}), followed by
+" Coordinator". Codex should continue with the handoff below in the same chat
+right after setup. If you ran setup from a shell, paste the handoff into that chat.
+
+Act as the SliceHelm Coordinator for this project. Use the confirmed setup
+preferences. If they're missing, ask for them together and include this question.
+Would you like to set up Microsoft GraphRAG now?
+{preferences}
+If I choose local or existing GraphRAG, review the SliceHelm GraphRAG guide and
+Microsoft GraphRAG docs with me, including a local provider option. Confirm the
+approved corpus, provider, data handling and potential costs before running setup.
+Skip disabled integrations. Project data sharing and spending each require my explicit approval.
+Collect credentials only through a separately approved flow.
+Record GraphRAG as deferred in the project checkpoint if I decline, later
+confirmation is pending, or verification is incomplete. Record it as verified
+only after an approved index and sample query both succeed. Include the evidence.
+
+SliceHelm GraphRAG guide:
+https://github.com/CoreyRo/SliceHelm/blob/main/04-GraphRAG-and-MCP.md
+"""
+PREFERENCES_HANDOFF = """
+Choose a tracker (markdown or linear), GitHub (on or off), dashboard (on or off),
+project MCP (on or off), and GraphRAG (local, existing, or defer). The default selections
+are shown in the command below. After I confirm the selections, run it from the
+project root with TARGET replaced by the approved root and the selected values.
+Choose MCP before installation and use --setup --no-mcp for a fresh install
+with MCP off. Saving preferences controls subsequent use of integrations.
+
+python .delivery-kit/runtime/preferences.py --root TARGET --tracker markdown --github off --dashboard off --mcp {mcp} --graphrag defer
+
+The command records the choices locally in .delivery-kit/preferences.json and
+creates SLICEHELM-CARDS.md for the Markdown tracker. To resume, read saved choices with
+`python .delivery-kit/runtime/preferences.py --root TARGET --show`. On request,
+rerun the setup preferences command with --reconfigure and the revised choices.
+"""
 
 
 def _archive_files(archive, commit):
@@ -128,6 +168,15 @@ def _archive_files(archive, commit):
     if len(roots) != 1:
         raise InstallError("Expected one SliceHelm plugin in the archive.")
     sources = _source_files(roots[0])
+    # Older pinned releases omit both copies of each new skill.
+    for skill_name in NEW_SKILLS:
+        skill = Path("skills", skill_name, "SKILL.md")
+        destinations = (Path(".agents") / skill, PROJECT_KIT / "plugin" / skill)
+        if all(prefix + sources[path].as_posix() not in names for path in destinations):
+            for path in destinations:
+                del sources[path]
+    if prefix + sources[PREFERENCES_SCRIPT].as_posix() not in names:
+        del sources[PREFERENCES_SCRIPT]
     payload = {}
     for path, entry in sources.items():
         member = archive.getinfo(prefix + entry.as_posix())
@@ -288,7 +337,7 @@ def bootstrap(target, *, commit, checksum, dry_run):
         _setup(source, target, files={path: path for path in payload}, runtime=runtime, dry_run=dry_run)
 
 
-def setup_local(source, target, *, dry_run):
+def setup_local(source, target, *, dry_run, no_mcp=False):
     plugins = [
         path for path in (Path("plugins/slicehelm"), Path("plugins/software-delivery-kit"))
         if inspect_path(source / path / ".codex-plugin" / "plugin.json", directory=False)
@@ -298,29 +347,27 @@ def setup_local(source, target, *, dry_run):
     plugin = plugins[0]
     _setup(
         source, target, files=_source_files(plugin), runtime=source / plugin / "runtime" / "kit.py",
-        dry_run=dry_run,
+        dry_run=dry_run, no_mcp=no_mcp,
     )
 
 
-def _setup(source, target, *, files, runtime, dry_run):
+def _setup(source, target, *, files, runtime, dry_run, no_mcp=False):
     if not inspect_path(target, directory=True):
         raise InstallError("Target directory must already exist.")
     marketplace = target / PROJECT_MARKETPLACE
     config = target / PROJECT_CONFIG
     original_marketplace = _read_config(marketplace)
-    original_config = _read_config(config)
-    updated_marketplace = _marketplace(original_marketplace)
-    updated_config = _mcp_config(original_config or b"", target)
+    config_changes = [(marketplace, original_marketplace, _marketplace(original_marketplace))]
+    if not no_mcp:
+        original_config = _read_config(config)
+        config_changes.append((config, original_config, _mcp_config(original_config or b"", target)))
     inspect_path(target / PROJECT_KIT / "state.json", directory=False)
     install(source, target, dry_run=dry_run, files=files)
 
     if dry_run:
-        for path, original, updated in (
-            (PROJECT_MARKETPLACE, original_marketplace, updated_marketplace),
-            (PROJECT_CONFIG, original_config, updated_config),
-        ):
+        for path, original, updated in config_changes:
             if original != updated:
-                print(f"Would update: {path}")
+                print(f"Would update: {path.relative_to(target)}")
         print(f"Would initialize and verify: {PROJECT_KIT}")
         return
 
@@ -332,9 +379,23 @@ def _setup(source, target, *, files, runtime, dry_run):
     )
     if not json.loads(doctor.stdout).get("initialized"):
         raise InstallError("Installed SliceHelm runtime did not verify initialization.")
-    _replace_config(marketplace, original_marketplace, updated_marketplace)
-    _replace_config(config, original_config, updated_config)
-    print("SliceHelm runtime and project MCP configuration are ready.")
+    for path, original, updated in config_changes:
+        _replace_config(path, original, updated)
+    if no_mcp:
+        print("SliceHelm runtime is ready. Project MCP configuration was skipped.")
+    else:
+        print("SliceHelm runtime and project MCP configuration are ready.")
+    star = "\u2b50"
+    try:
+        star.encode(sys.stdout.encoding or "utf-8")
+    except UnicodeEncodeError:
+        star = "U+2B50 WHITE MEDIUM STAR"
+    preferences = (
+        PREFERENCES_HANDOFF.format(mcp="off" if no_mcp else "on")
+        if PREFERENCES_SCRIPT in files
+        else "This pinned release predates saved onboarding preferences."
+    )
+    print(ONBOARDING_HANDOFF.format(star=star, preferences=preferences))
 
 
 def main(argv=None):
@@ -344,9 +405,12 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--setup", action="store_true", help="Install the full runtime from this trusted checkout")
     mode.add_argument("--from-public", action="store_true", help="Install the pinned public runtime")
+    parser.add_argument("--no-mcp", action="store_true", help="Skip project MCP configuration with --setup")
     parser.add_argument("--commit", help="Full commit SHA for the published archive")
     parser.add_argument("--archive-sha256", help="SHA-256 of the published archive")
     args = parser.parse_args(argv)
+    if args.no_mcp and not args.setup:
+        parser.error("--no-mcp requires --setup")
     if args.from_public != bool(args.commit and args.archive_sha256) or (
         not args.from_public and (args.commit or args.archive_sha256)
     ):
@@ -355,7 +419,7 @@ def main(argv=None):
     try:
         target = args.target.absolute()
         if args.setup:
-            setup_local(Path(__file__).absolute().parent, target, dry_run=args.dry_run)
+            setup_local(Path(__file__).absolute().parent, target, dry_run=args.dry_run, no_mcp=args.no_mcp)
         elif args.from_public:
             bootstrap(target, commit=args.commit, checksum=args.archive_sha256, dry_run=args.dry_run)
         else:
