@@ -30,8 +30,17 @@ class OnboardingTests(unittest.TestCase):
             self.assertFalse((target / install.PROJECT_KIT / "preferences.json").exists())
             self.assertFalse((target / install.PROJECT_KIT / "graph").exists())
             setup = target / install.PROJECT_KIT / "plugin/skills/delivery-kit-setup/SKILL.md"
+            skill = Path("skills/optimization-coordinator/SKILL.md")
+            canonical = (ROOT / ".agents" / skill).read_bytes()
+            self.assertEqual((target / ".agents" / skill).read_bytes(), canonical)
+            self.assertEqual((target / install.PROJECT_KIT / "plugin" / skill).read_bytes(), canonical)
             for instructions in (result.stdout, setup.read_text(encoding="utf-8")):
                 policy = " ".join(instructions.split())
+                self.assertIn("Developers record focused checks before handoff", policy)
+                self.assertIn("QA trusts matching developer results", policy)
+                self.assertIn("Accept scoped QA signoff without a second verification", policy)
+                self.assertIn("optimization-coordinator dormant until the project owner explicitly activates it", policy)
+                self.assertIn("Never launch it during setup or resume", policy)
                 self.assertIn("On handoff or resume, trust recorded QA results", policy)
                 self.assertIn("Skip repeat verification of confirmed results", policy)
                 self.assertIn("areas affected by relevant changes", policy)

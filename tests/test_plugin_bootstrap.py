@@ -31,11 +31,11 @@ def make_archive(*, extra=None, omit_recent=False):
         plugin = ROOT / "plugins" / "slicehelm"
     with ZipFile(contents, "w") as archive:
         for path in (*install.ALLOWLIST, *install.TEMPLATE_FILES):
-            if omit_recent and {"slicehelm-update", "markdown-kanban"}.intersection(path.parts):
+            if omit_recent and set(install.NEW_SKILLS).intersection(path.parts):
                 continue
             archive.write(ROOT / path, prefix + path.as_posix())
         for path in plugin.rglob("*"):
-            if omit_recent and {"slicehelm-update", "markdown-kanban", "preferences.py"}.intersection(
+            if omit_recent and {*install.NEW_SKILLS, "preferences.py"}.intersection(
                 path.relative_to(plugin).parts
             ):
                 continue
@@ -62,17 +62,18 @@ class BootstrapTests(unittest.TestCase):
                 run_bootstrap(target, make_archive(omit_recent=True))
             self.assertTrue((target / install.PROJECT_KIT / "state.json").is_file())
             self.assertFalse((target / install.PREFERENCES_SCRIPT).exists())
-            for name in ("slicehelm-update", "markdown-kanban"):
+            for name in install.NEW_SKILLS:
                 self.assertFalse((target / f".agents/skills/{name}/SKILL.md").exists())
                 self.assertFalse((target / install.PROJECT_KIT / f"plugin/skills/{name}/SKILL.md").exists())
 
-    def test_archive_with_only_one_update_skill_copy_is_rejected(self):
-        payload = make_archive(omit_recent=True, extra=".agents/skills/slicehelm-update/SKILL.md")
-        with tempfile.TemporaryDirectory() as directory:
-            target = Path(directory).resolve()
-            with self.assertRaises(KeyError):
-                run_bootstrap(target, payload)
-            self.assertEqual(list(target.iterdir()), [])
+    def test_archive_with_only_one_new_skill_copy_is_rejected(self):
+        for name in install.NEW_SKILLS:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                payload = make_archive(omit_recent=True, extra=f".agents/skills/{name}/SKILL.md")
+                target = Path(directory).resolve()
+                with self.assertRaises(KeyError):
+                    run_bootstrap(target, payload)
+                self.assertEqual(list(target.iterdir()), [])
 
     def test_preview_real_install_project_mcp_and_repeat(self):
         payload = make_archive()
@@ -104,7 +105,7 @@ class BootstrapTests(unittest.TestCase):
             self.assertEqual(json.loads(first_marketplace)["name"], "my-market")
             self.assertTrue((target / install.PROJECT_KIT / "state.json").is_file())
             self.assertTrue((target / install.PREFERENCES_SCRIPT).is_file())
-            for name in ("slicehelm-update", "markdown-kanban"):
+            for name in install.NEW_SKILLS:
                 self.assertTrue((target / f".agents/skills/{name}/SKILL.md").is_file())
                 self.assertTrue((target / install.PROJECT_KIT / f"plugin/skills/{name}/SKILL.md").is_file())
             runtime = target / install.PROJECT_KIT / "runtime/kit.py"
@@ -220,8 +221,8 @@ class PluginTests(unittest.TestCase):
         self.assertNotIn("mcpServers", manifest)
         self.assertFalse((plugin / ".mcp.json").exists())
         self.assertTrue((plugin / manifest["skills"] / "delivery-kit-setup/SKILL.md").is_file())
-        self.assertTrue((plugin / manifest["skills"] / "slicehelm-update/SKILL.md").is_file())
-        self.assertTrue((plugin / manifest["skills"] / "markdown-kanban/SKILL.md").is_file())
+        for name in install.NEW_SKILLS:
+            self.assertTrue((plugin / manifest["skills"] / name / "SKILL.md").is_file())
         self.assertEqual(sync_package(ROOT, check=True), [])
 
 

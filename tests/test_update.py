@@ -15,7 +15,12 @@ from scripts import update
 
 SKILL = Path(".agents/skills/normal-work/SKILL.md")
 ADDITION = Path(".agents/skills/slicehelm-update/SKILL.md")
+OPTIMIZATION_FILES = (
+    Path(".agents/skills/optimization-coordinator/SKILL.md"),
+    Path(".delivery-kit/plugin/skills/optimization-coordinator/SKILL.md"),
+)
 NEW_FILES = (
+    *OPTIMIZATION_FILES,
     ADDITION,
     Path(".delivery-kit/plugin/skills/slicehelm-update/SKILL.md"),
     Path(".agents/skills/markdown-kanban/SKILL.md"),
@@ -91,8 +96,20 @@ class UpdateTests(unittest.TestCase):
         for path in NEW_FILES:
             self.assertIn(f"already-current: {path.as_posix()}", text)
 
+    def test_upgrade_from_1_2_1_adds_both_optimization_copies(self):
+        baseline = update._source_files(update.PLUGIN_ROOTS[1])
+        for path in NEW_FILES:
+            if path not in OPTIMIZATION_FILES:
+                self.write(self.old, baseline[path], b"new file")
+                self.write(self.target, path, b"new file")
+        code, text = self.run_update("--apply")
+        self.assertEqual(code, 0, text)
+        for path in OPTIMIZATION_FILES:
+            self.assertIn(f"create: {path.as_posix()}", text)
+            self.assertEqual((self.target / path).read_bytes(), b"new file")
+
     def test_local_edit_or_occupied_addition_fails_preflight(self):
-        for path in (SKILL, ADDITION):
+        for path in (SKILL, ADDITION, *OPTIMIZATION_FILES):
             with self.subTest(path=path):
                 self.write(self.target, path, b"local edit")
                 code, text = self.run_update("--apply")
@@ -105,6 +122,7 @@ class UpdateTests(unittest.TestCase):
                     self.write(self.target, SKILL, b"old instructions")
                 else:
                     self.assertEqual((self.target / other).read_bytes(), b"old instructions")
+                    (self.target / path).unlink()
 
     def test_companion_is_updated_and_primary_kept(self):
         self.write(self.new, update.INSTRUCTIONS, b"new upstream")

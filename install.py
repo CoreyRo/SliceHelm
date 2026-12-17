@@ -15,11 +15,12 @@ import stat
 import sys
 
 
-NEW_SKILLS = ("markdown-kanban", "slicehelm-update")
+NEW_SKILLS = ("markdown-kanban", "optimization-coordinator", "slicehelm-update")
 SKILLS = (
     "department-delegation",
     "markdown-kanban",
     "normal-work",
+    "optimization-coordinator",
     "project-administration",
     "project-knowledge",
     "slice-operations",
@@ -131,6 +132,15 @@ Collect credentials only through a separately approved flow.
 Record GraphRAG as deferred in the project checkpoint if I decline, later
 confirmation is pending, or verification is incomplete. Record it as verified
 only after an approved index and sample query both succeed. Include the evidence.
+
+Use a two-stage gauntlet. Developers record focused checks before handoff.
+QA trusts matching developer results and runs the integrated workflow, applicable
+regression and build validation once per candidate. Accept scoped QA signoff
+without a second verification. Preserve all required gates and authorizations.
+
+Keep the optional optimization-coordinator dormant until the project owner
+explicitly activates it. Never launch it during setup or resume. Once activated,
+it can coordinate all departments directly within the approved scope and budget.
 
 On handoff or resume, trust recorded QA results for the same target, inputs,
 environment and coverage. Skip repeat verification of confirmed results.
