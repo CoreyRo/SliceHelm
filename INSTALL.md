@@ -38,7 +38,7 @@ cd SliceHelm
 python install.py "TARGET" --setup
 ```
 
-The setup command installs runtime files, templates, project instructions, and nine reusable workflow skills; setup and onboarding instructions are provided separately. It initializes local state in `.delivery-kit/` and checks it with `doctor`. For MCP off, run `python install.py "TARGET" --setup --no-mcp` to skip SliceHelm MCP configuration. Existing project guidance and configuration are preserved. If setup reports a conflict, review it before retrying.
+The setup command installs runtime files, templates, project instructions, and ten reusable workflow skills. The optional `optimization-coordinator` skill stays dormant until you explicitly activate it. Setup and onboarding instructions are provided separately. It initializes local state in `.delivery-kit/` and checks it with `doctor`. For MCP off, run `python install.py "TARGET" --setup --no-mcp` to skip SliceHelm MCP configuration. Existing project guidance and configuration are preserved. If setup reports a conflict, review it before retrying.
 
 After setup, run the preferences command from the target project's root. Replace `TARGET` with that project's path and substitute your choices for the defaults shown here.
 

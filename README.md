@@ -18,7 +18,7 @@ Codex needs access to the public source and permission to write in the project. 
 
 Start with a vertical slice: one outcome a person can exercise through the normal interface. For **Export filtered orders as CSV** (**EXPORT-01**), apply a status filter, select Export CSV, and verify the download contains the matching rows. Record the requested behavior, who owns it, and the observed result. Empty exports and special characters can be added as scenarios when they are in scope. A visible first slice gives the team feedback while changes are still small. Before assigning parallel work, confirm the host has available capacity and each worker has a ready task with its own write scope. One focused check per card keeps coordination light, while integrated checks catch failures that appear when the full workflow comes together.
 
-QA signoff is authoritative within its scope. The Coordinator accepts it without a second verification. Carry [verification evidence](.agents/skills/verification-evidence/SKILL.md) across handoffs, retries, and resumes. Reuse matching results without polling or rereading confirmed status. If the CSV fixture changes, rerun the checks that depend on it. Keep every required integration, review, and release gate.
+The two-stage gauntlet starts with developers recording focused checks before handoff. QA trusts those results and exercises the assembled workflow once. QA owns merge only under existing standing authorization and after all required gates pass. Release needs separate authority. QA signoff is authoritative within its scope. The Coordinator accepts it without a second verification. Carry [verification evidence](.agents/skills/verification-evidence/SKILL.md) across handoffs, retries, and resumes. Reuse matching results without polling or rereading confirmed status. If the CSV fixture changes, rerun the checks that depend on it. Keep every required integration, review, and release gate.
 
 Try it with one already requested change. Fill in the [slice template](Templates/Slice.md), run the scenario, and record the result in the [evidence template](Templates/Evidence.md). Use [Markdown Kanban](.agents/skills/markdown-kanban/SKILL.md) to manage the local board. Adopt a dedicated board or automate checks when recurring upkeep justifies it.
 
@@ -53,6 +53,10 @@ Open the CSV example packet, then use the [slice template](Templates/Slice.md) t
 - [Test and delivery evidence](Templates/Evidence.md)
 - [Pull request](Templates/Pull-Request.md) and [retrospective](Templates/Retrospective.md)
 
+## Optional optimization
+
+The top-level optimization coordinator stays dormant until the project owner explicitly activates it. It can then coordinate all departments directly for a [bounded hill climb](02-Delivery.md#optional-optimization) against a measurable goal.
+
 ## Operating skills
 
 Open a skill directly as Markdown or select it in Codex from the project where it is available. See the official [Codex skills guide](https://developers.openai.com/codex/skills/) for discovery and invocation.
@@ -60,6 +64,7 @@ Open a skill directly as Markdown or select it in Codex from the project where i
 | Skill | Use it for |
 | --- | --- |
 | [project-administration](.agents/skills/project-administration/SKILL.md) | Record scope, authority, and status |
+| [optimization-coordinator](.agents/skills/optimization-coordinator/SKILL.md) | Coordinate explicitly activated optimization across departments |
 | [normal-work](.agents/skills/normal-work/SKILL.md) | Organize routine delivery |
 | [swarm](.agents/skills/swarm/SKILL.md) | Coordinate explicitly authorized parallel work |
 | [department-delegation](.agents/skills/department-delegation/SKILL.md) | Assign work, ownership, and handoffs |

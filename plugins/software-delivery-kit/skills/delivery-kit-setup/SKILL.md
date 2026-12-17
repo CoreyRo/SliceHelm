@@ -31,6 +31,15 @@ Confirm the installed runtime's doctor command reports initialized as true. When
 
 Leave disabled integrations idle. With GitHub off, use local Git as needed and skip GitHub project actions, sync, and PRs. With dashboard off, skip dashboard generation and reporting. Use direct source search or local literal search when GraphRAG is deferred, pending, or blocked. A saved selection establishes my workflow preference. Get separate authorization for remote project actions, provider setup, data disclosure, or possible cost. Leave credentials to me.
 
+Use a two-stage gauntlet. Developers record focused checks before handoff.
+QA trusts matching developer results and runs the integrated workflow, applicable
+regression and build validation once per candidate. Accept scoped QA signoff
+without a second verification. Preserve all required gates and authorizations.
+
+Keep the optional optimization-coordinator dormant until the project owner
+explicitly activates it. Never launch it during setup or resume. Once activated,
+it can coordinate all departments directly within the approved scope and budget.
+
 For approved GraphRAG work, follow the project-knowledge skill. Confirm the allowlist, run a real index and smoke query against the approved corpus, and check the result against its sources. Report GraphRAG as verified only after both steps succeed.
 ```
 

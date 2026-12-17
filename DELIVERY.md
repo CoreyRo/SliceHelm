@@ -38,3 +38,12 @@ A team can prepare delivery checks during implementation, reuse matching build o
 ## Integrated acceptance
 
 Build from an empty isolated cache, repeat with identical inputs to verify warm reuse, and record the private agent playtest and benchmark evidence. Apply one handoff linked to the verified revision and evidence to an approved target and confirm it by readback. Retry with unchanged inputs and verify that the duplicate update is skipped.
+
+# KIT-03 — Two-stage verification and optional optimization (1.3.0)
+
+| Card | Scope and acceptance |
+| --- | --- |
+| KIT-03.1 | Developers record focused checks before handoff. QA trusts matching results, runs integrated acceptance once, and retries only affected checks plus required gates. |
+| KIT-03.2 | QA owns merge under applicable standing authority after all gates pass. Demonstrate that missing authority or a failed gate prevents merge and that release remains separately controlled. |
+| KIT-03.3 | Ship the optional optimization-coordinator skill dormant. Explicit activation enables direct coordination across all departments for a bounded hill climb. Demonstrate an accepted improvement, a reverted regression, and a stop at the agreed limit. |
+| KIT-03.4 | Verify the packaged skills and an integrated handoff, unchanged retry, affected change, and merge decision. Confirm routine delivery leaves optimization dormant. |
