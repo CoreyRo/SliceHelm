@@ -32,3 +32,18 @@ The credential variables supply request headers only. Keep tokens out of command
 - A fetch stops at 100 pages of 50 rows and rejects individual responses above 4 MiB. The shared local state has its own 8 MiB limit. For scopes beyond those limits, use approved connector reads or record the approved slice manually.
 
 Development verification uses mocked providers. Live account access should be verified separately in the intended environment.
+
+## Handoff preview and reconciliation
+
+Use a stable destination reference such as the tracker project and issue or the repository and PR number. Select the configured target (`markdown`, `linear`, or `github`) or use `local` for a local draft. Preview returns a stable `id`, a change-sensitive `payloadHash`, and a payload containing verified evidence. The ID derives from the scope, target type, destination reference, and mode. Keep those values consistent across retries. For Linear and GitHub, evidence includes IDs, kinds, digests, and file and test counts. Raw settings and project-local paths stay in the local record. The payload hash still covers the full verified evidence, including its input identities and settings.
+
+```sh
+python -B kit.py handoff preview EXPORT-01 --root PROJECT --target local --target-id review-summary --mode review --evidence EVIDENCE_ID
+python -B kit.py handoff reconcile EXPORT-01 --root PROJECT --target local --target-id review-summary --mode review --evidence EVIDENCE_ID --readback reports/readback.json
+```
+
+Repeat `--evidence` for distinct records. Modes are `progress`, `review`, `completion`, and `release`. Completion and release require fresh integrated or final evidence on the scope card. Pass `--require-integrated` to require it for progress or review. Disabled targets return `disabled`.
+
+For reconciliation, look up the preview ID in the approved destination and save the current readback as project-relative JSON. Use JSON `null` only after confirming no matching record exists. For one matching record, use `{"id":"PREVIEW_ID","payloadHash":"STORED_HASH","recordId":"DESTINATION_RECORD_ID"}` with the ID and payload hash stored on that record. If several records match or the lookup is inconclusive, resolve the conflict before running reconciliation. The command returns `create` for confirmed absence, `skip` for the same payload hash, or `update` with the existing record ID when the hash differs. A different identity is rejected.
+
+These commands only print a plan. Review the payload for approved disclosure before any external write. Use the authorized destination's conditional update or idempotency mechanism when available, save the ID and hash on the record, and read it back after any write. Repeat the lookup before retrying an uncertain write.

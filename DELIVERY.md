@@ -22,3 +22,18 @@ A team member can paste one request into Codex or run one project-local bootstra
 
 Follow the [SliceHelm installation guide](INSTALL.md) to bootstrap the current project or install the optional native Codex plugin. The bootstrap configures MCP in the destination project, and Codex loads that configuration after project trust.
 Regenerate the packaged skills and templates with `python -B scripts/package_plugin.py` after editing their canonical copies. Check parity with `python -B scripts/package_plugin.py --check`.
+
+# KIT-02 — Repeatable delivery checks (1.2.0)
+
+A team can prepare delivery checks during implementation, reuse matching build outputs, and carry one verified set of results through review and handoff.
+
+| Card | Scope and acceptance |
+| --- | --- |
+| KIT-02.1 | Prepare QA and delivery in parallel. While implementation is active, use separate ownership for independent preparation, record the inputs each check needs, and reuse an available worker for related follow-up with only the changed context. If reuse is unavailable, pass a scoped handoff to a new worker. |
+| KIT-02.2 | Reconcile handoffs. Generate a stable payload for each destination. After publication, read back the destination and record a receipt tied to the observed payload. On retry, skip a confirmed identical update, reconcile a missing receipt against the destination before retrying, and surface conflicting readback for resolution. |
+| KIT-02.3 | Reuse isolated builds safely. For a Unity project, key complete build artifacts by source, dependencies, toolchain, target, and configuration. Verify a matching artifact before reuse and rebuild when an input changes or an entry is incomplete or invalid. Run a private, isolated agent playtest and benchmark cold and warm build paths with the same inputs and recorded commands and timings. |
+| KIT-02.4 | Verify the exact head. Run fresh affected tests on the integration head even when its build is reused. Record the head, checks, results, and evidence, and perform exactly one authoritative review for that head. Reuse the recorded result on unchanged handoffs and require new checks and review when the head changes. |
+
+## Integrated acceptance
+
+Build from an empty isolated cache, repeat with identical inputs to verify warm reuse, and record the private agent playtest and benchmark evidence. Apply one handoff linked to the verified revision and evidence to an approved target and confirm it by readback. Retry with unchanged inputs and verify that the duplicate update is skipped.

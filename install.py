@@ -104,7 +104,8 @@ def install(source, target, *, dry_run, files=None):
             print(f"Created: {relative}")
 
 
-RUNTIME = ("dashboard", "evidence", "integrations", "kit", "knowledge", "preferences", "storage", "workflow")
+RUNTIME = ("build_cache", "dashboard", "evidence", "handoff", "integrations", "kit", "knowledge", "preferences",
+           "storage", "workflow")
 PROJECT_KIT = Path(".delivery-kit")
 PREFERENCES_SCRIPT = PROJECT_KIT / "runtime" / "preferences.py"
 PROJECT_MARKETPLACE = Path(".agents", "plugins", "marketplace.json")

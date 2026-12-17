@@ -36,6 +36,12 @@ status. It reports internal dependencies for sequencing and leaves all child
 statuses alone. A blocked start returns exit code 2 with the packet and reason.
 Verify integrated acceptance before marking the parent done.
 
+`handoff CARD` prints the local work packet. `handoff preview CARD` and
+`handoff reconcile CARD` plan an evidence-aware handoff for a chosen
+destination. See [the reconciliation workflow](INTEGRATIONS.md#handoff-preview-and-reconciliation).
+`build-cache plan` and `build-cache verify` fingerprint declared build inputs
+and verify artifact receipts. See [the evidence guide](EVIDENCE.md#handoff-evidence-and-build-receipts).
+
 ## Worker activity
 
 Use `worker claim WORKER --card CARD --file relative/path --resource NAME

@@ -10,10 +10,24 @@ python -B plugins/software-delivery-kit/runtime/kit.py evidence reuse EVIDENCE_I
 
 These examples run from the SliceHelm checkout. For an installed plugin, use the absolute path to its `runtime/kit.py` and add `--root` with the absolute path to the target Git checkout. The card must exist in local kit state. Use `--format junit` for JUnit XML. Repeat `--artifact` to record binary or other output hashes and `--setting` for each applicable tool or test setting. Directories include all regular files under the selected paths. Absolute paths, traversal, redirected paths, Git metadata and kit state are rejected.
 
-Each command prints the evidence ID, card, kind, recorded Git revision, whether current HEAD matches, and test counts. The state entry retains the parent card when available, timestamp, report and artifact SHA-256 digests, a verifier fingerprint, input digests and explicit settings. Verification reparses the report and checks current content against the recorded digests. A focused result can remain reusable after an unrelated commit. Changed, added or removed relevant input files, changed settings, changed verifier code and changed evidence outputs invalidate reuse. Supply the full current input selection and settings again when checking reuse.
+Each command prints the evidence ID, card, kind, recorded Git revision, whether current HEAD matches, and test counts. The state entry retains the parent card when available, timestamp, report and artifact SHA-256 digests, a verifier fingerprint, input digests and explicit settings. Verification reparses the report and checks current content against the recorded digests. A focused result can remain reusable after an unrelated commit. Changed, added or removed relevant input files, changed settings, incompatible verifier changes and changed evidence outputs invalidate reuse. Supply the full current input selection and settings again when checking reuse.
 
 Use `--kind integrated`, `final`, `playtest`, or `uat` when recording a passing automated report associated with that validation. Reuse refuses all four kinds. Run the required fresh checks and record each new result. Separately document actual user workflow observations and approvals when applicable.
 
 Node TAP support expects TAP 13, completed plans, sequential test numbers and the Node totals footer. JUnit support covers unnamespaced UTF-8 `testsuite` and `testsuites` reports with explicit test cases. When present, suite counts must match observed cases and results. Both formats require at least one passing case and reject failures, malformed structure or inconsistent counts. TAP skips and TODOs and JUnit skips are counted separately. Inspect these counts against your own acceptance criteria. XML DTDs and reports over 32 MiB are rejected.
 
 The CLI records files as they exist when invoked. Capture the report and record evidence before changing inputs. The CLI cannot establish which files or environment the runner actually used, authenticate who produced a report, or infer missing dependencies. Verification uses local state as its trust boundary.
+
+## Handoff evidence and build receipts
+
+Use [handoff preview](INTEGRATIONS.md#handoff-preview-and-reconciliation) to collect verified results for a specific scope and destination. All selected records must match current Git HEAD and their recorded input, report and artifact digests. Completion and release require fresh integrated or final evidence on the scope card itself. A focused result eligible for reuse does not fulfill that requirement.
+
+For a portable build cache, declare the complete inputs and build settings, including toolchain, platform, architecture, configuration and any relevant files outside Git tracking. Run the first command before building and save its `key` as PREBUILD_KEY. Run the build through your trusted build process. Use fresh outputs outside the selected inputs and run the second command only after the build succeeds.
+
+```sh
+python -B kit.py build-cache plan --root PROJECT --input src --input lockfile --setting toolchain=example-v2 --setting platform=linux-x64
+python -B kit.py build-cache plan --root PROJECT --input src --input lockfile --setting toolchain=example-v2 --setting platform=linux-x64 --prebuild-key PREBUILD_KEY --artifact dist/export.zip
+python -B kit.py build-cache verify --root PROJECT --input src --input lockfile --setting toolchain=example-v2 --setting platform=linux-x64 --artifact dist/export.zip --receipt reports/cache.json
+```
+
+Save the second command's JSON as project-relative `reports/cache.json`. Receipt creation requires the same input key before and after the build. Verification checks the receipt against current inputs and the explicit artifact paths and bytes. A mismatch or missing file requires a new build or a matching receipt. The CLI hashes inputs and outputs present at each check. It cannot establish that the build ran, that it produced the chosen artifacts, or that the inputs stayed unchanged between checks. Keep receipts and cached artifacts in storage you trust. These receipts do not replace integrated checks.
