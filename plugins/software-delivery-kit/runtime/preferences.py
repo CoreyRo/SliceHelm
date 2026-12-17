@@ -14,6 +14,7 @@ CHOICES = {
     "dashboard": ("on", "off"),
     "mcp": ("on", "off"),
     "graphrag": ("local", "existing", "defer"),
+    "qa_merge": ("off", "on"),
 }
 CARDS = """# SliceHelm cards
 
@@ -86,10 +87,13 @@ def read_preferences(path):
     if len(raw) > 1024:
         raise ValueError("Preferences exceed the supported size.")
     current = json.loads(raw.decode("utf-8"))
+    if isinstance(current, dict):
+        current.setdefault("qa_merge", "off")
     if (
         not isinstance(current, dict)
         or current.keys() != CHOICES.keys()
         or any(current[key] not in options for key, options in CHOICES.items())
+        or (current["github"] == "off" and current["qa_merge"] == "on")
     ):
         raise ValueError("Invalid project preferences.")
     return current
@@ -125,6 +129,10 @@ def save_preferences(root, path, selections, reconfigure):
         raise ValueError("Preferences are locked by another writer. Retry after it finishes.") from exc
     try:
         current = read_preferences(path)
+        if selections["qa_merge"] is None:
+            selections["qa_merge"] = current["qa_merge"] if current and selections["github"] == "on" else "off"
+        if selections["qa_merge"] == "on" and selections["github"] != "on":
+            raise ValueError("--qa-merge on requires --github on.")
         if current is not None and current != selections and not reconfigure:
             raise ValueError("Preferences already exist. Supply --reconfigure to change them.")
         if selections["tracker"] == "markdown":
@@ -142,18 +150,18 @@ def save_preferences(root, path, selections, reconfigure):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--root", type=Path, required=True, help="Existing project after SliceHelm setup")
     operation = parser.add_mutually_exclusive_group()
     operation.add_argument("--show", action="store_true", help="Read saved preferences without changing files")
     operation.add_argument("--reconfigure", action="store_true", help="Replace saved selections explicitly")
     for key, options in CHOICES.items():
-        parser.add_argument(f"--{key}", choices=options)
+        parser.add_argument("--" + key.replace("_", "-"), choices=options)
     args = parser.parse_args(argv)
     selections = {key: getattr(args, key) for key in CHOICES}
     if args.show and any(value is not None for value in selections.values()):
         parser.error("--show cannot be combined with selections")
-    if not args.show and any(value is None for value in selections.values()):
+    if not args.show and any(value is None for key, value in selections.items() if key != "qa_merge"):
         parser.error("Supply all five selections: --tracker, --github, --dashboard, --mcp, --graphrag.")
     try:
         root = project_root(args.root)

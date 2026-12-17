@@ -36,6 +36,10 @@ class OnboardingTests(unittest.TestCase):
             self.assertEqual((target / install.PROJECT_KIT / "plugin" / skill).read_bytes(), canonical)
             for instructions in (result.stdout, setup.read_text(encoding="utf-8")):
                 policy = " ".join(instructions.split())
+                self.assertIn("May QA merge eligible PRs after required checks pass? No (default) or Yes.", policy)
+                self.assertIn("Use --qa-merge on only with GitHub on and an explicit Yes from the owner.", policy)
+                self.assertIn("Missing qa_merge means off.", policy)
+                self.assertIn("Never auto-merge without both github and qa_merge on.", policy)
                 self.assertIn("Developers record focused checks before handoff", policy)
                 self.assertIn("QA trusts matching developer results", policy)
                 self.assertIn("Accept scoped QA signoff without a second verification", policy)
@@ -52,7 +56,7 @@ class OnboardingTests(unittest.TestCase):
         self.assertIn("ask for them together", result.stdout)
         self.assertIn("GraphRAG (local, existing, or defer)", result.stdout)
         self.assertIn("python .delivery-kit/runtime/preferences.py --root TARGET --tracker markdown "
-                      "--github off --dashboard off --mcp on --graphrag defer", result.stdout)
+                      "--github off --dashboard off --mcp on --graphrag defer --qa-merge off", result.stdout)
         self.assertIn("preferences.py --root TARGET --show", result.stdout)
         self.assertIn("--reconfigure and the revised choices", result.stdout)
         self.assertIn("Would you like to set up Microsoft GraphRAG now?", result.stdout)
@@ -75,7 +79,7 @@ class OnboardingTests(unittest.TestCase):
                 self.assertEqual(install.main([str(target), "--setup", "--no-mcp"]), 0)
             self.assertEqual(config.read_bytes(), original)
             self.assertTrue((target / install.PROJECT_MARKETPLACE).is_file())
-            self.assertIn("--mcp off --graphrag defer", output.getvalue())
+            self.assertIn("--mcp off --graphrag defer --qa-merge off", output.getvalue())
 
     def test_no_mcp_leaves_absent_config_absent(self):
         with TemporaryDirectory() as directory, redirect_stdout(StringIO()):

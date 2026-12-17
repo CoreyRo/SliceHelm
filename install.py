@@ -152,13 +152,17 @@ https://github.com/CoreyRo/SliceHelm/blob/main/04-GraphRAG-and-MCP.md
 """
 PREFERENCES_HANDOFF = """
 Choose a tracker (markdown or linear), GitHub (on or off), dashboard (on or off),
-project MCP (on or off), and GraphRAG (local, existing, or defer). The default selections
-are shown in the command below. After I confirm the selections, run it from the
+project MCP (on or off), and GraphRAG (local, existing, or defer). Ask together with them:
+May QA merge eligible PRs after required checks pass? No (default) or Yes.
+{merge_policy}
+On resume, honor saved choices. Missing qa_merge means off. Never auto-merge
+without both github and qa_merge on. Preserve required reviews and release gates.
+The default selections are shown in the command below. After I confirm the selections, run it from the
 project root with TARGET replaced by the approved root and the selected values.
 Choose MCP before installation and use --setup --no-mcp for a fresh install
 with MCP off. Saving preferences controls subsequent use of integrations.
 
-python .delivery-kit/runtime/preferences.py --root TARGET --tracker markdown --github off --dashboard off --mcp {mcp} --graphrag defer
+python .delivery-kit/runtime/preferences.py --root TARGET --tracker markdown --github off --dashboard off --mcp {mcp} --graphrag defer{merge_option}
 
 The command records the choices locally in .delivery-kit/preferences.json and
 creates SLICEHELM-CARDS.md for the Markdown tracker. To resume, read saved choices with
@@ -406,11 +410,17 @@ def _setup(source, target, *, files, runtime, dry_run, no_mcp=False):
         star.encode(sys.stdout.encoding or "utf-8")
     except UnicodeEncodeError:
         star = "U+2B50 WHITE MEDIUM STAR"
-    preferences = (
-        PREFERENCES_HANDOFF.format(mcp="off" if no_mcp else "on")
-        if PREFERENCES_SCRIPT in files
-        else "This pinned release predates saved onboarding preferences."
-    )
+    preferences = "This pinned release predates saved onboarding preferences."
+    if PREFERENCES_SCRIPT in files:
+        supports_merge = b"qa_merge" in (target / PREFERENCES_SCRIPT).read_bytes()
+        preferences = PREFERENCES_HANDOFF.format(
+            mcp="off" if no_mcp else "on",
+            merge_option=" --qa-merge off" if supports_merge else "",
+            merge_policy=(
+                "Use --qa-merge on only with GitHub on and an explicit Yes from the owner."
+                if supports_merge else "This pinned runtime lacks QA merge preferences. Keep QA merging off."
+            ),
+        )
     print(ONBOARDING_HANDOFF.format(star=star, preferences=preferences))
 
 
