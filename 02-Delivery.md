@@ -1,0 +1,24 @@
+# Deliver a vertical slice
+
+A slice lets a user achieve an observable outcome through normal inputs. Group work by product outcomes such as reporting or account management. Prioritize the next slice using feedback and actual dependencies. A milestone is an optional outcome marker.
+
+## Plan the requested outcome
+
+Create a [parent entry and scenario cards](Templates/Slice.md) in the chosen tracker. Verify that the parent links to its scenario cards, each card has an owner and an observable check, and the acceptance workflow covers the complete slice. Add a blocker link only where the work genuinely depends on it. Verify scope and approval before starting any card. Start in routine delivery mode and split work only where owners can make independent progress within distinct write scopes. Use specialized parallel coordination only with owner authorization.
+
+**Worked example** · **EXPORT-01** · Export filtered orders as CSV
+
+| Example card | User scenario | Observable check |
+| --- | --- | --- |
+| EXPORT-01.1 | From an orders list with two statuses, apply one filter and select Export CSV | The downloaded CSV has the agreed headers and exactly the matching rows |
+| EXPORT-01.2 | Export an orders list whose matching order includes a comma and a line break in a text field | Opening the download with a CSV parser preserves the field as a single value |
+| EXPORT-01.3 | Apply a filter with zero matches and select Export CSV | The download contains the agreed headers and no data rows |
+
+Each card is scoped through the normal interface. The latter two extend the basic export flow and depend on it. Confirm with the owner whether the first scenario alone is sufficient for an initial release or whether all three belong in the approved slice. Decisions about behavior belong in the brief or parent record.
+
+## Build and check
+
+1. Each card owner checks their acceptance scenario, reviews the changes for code quality and scope, and records focused results. Share a focused demo when feedback can still change the approach.
+2. Combine approved cards and exercise the complete workflow in the integrated build. For the example, load a known set of orders, apply a filter, export, parse the file, and verify its headers and rows against the filtered list. Exercise the other approved scenarios through the same interface.
+3. Record applicable formal QA, build validation, full regression, and user acceptance once the slice is integrated. Run narrow checks first. Distinguish automated results, actual workflow observations, and user acceptance. Preserve output references and record unavailable or skipped checks. Resolve material gaps with the owner before recording delivery.
+4. Prepare the [pull request](Templates/Pull-Request.md) or equivalent review record and link the [evidence](Templates/Evidence.md). Follow the project's approval rules for merge and release. Record the resulting revision and any remaining authorized work. Use a brief [retrospective](Templates/Retrospective.md) to inform the next owner-approved slice.
