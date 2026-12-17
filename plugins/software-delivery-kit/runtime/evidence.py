@@ -19,6 +19,12 @@ from storage import locked_state, read_state
 KINDS = ("focused", "integrated", "final", "playtest", "uat")
 REPORT_LIMIT = 32 * 1024 * 1024
 TAP_TOTALS = {"tests", "suites", "pass", "fail", "cancelled", "skipped", "todo"}
+# LF and CRLF fingerprints for the immediately preceding, report-compatible verifier.
+# Recheck compatibility when changing validation or the evidence format.
+COMPATIBLE_VERIFIERS = {
+    "755b9ae37a7fa321002541f3488896a847d7bc42b1d0b1b2af61a5f605a03fc4",
+    "4d54593bf886a9a406fbc32ad009fdb1d4d84f36274f8f10a297d488800f0535",
+}
 
 
 def parse_tap(text):
@@ -222,7 +228,8 @@ def input_identity(root, value, outputs):
                     candidates.append(relative)
     else:
         raise ValueError(f"Expected a regular file or directory input: {value}")
-    if not candidates or any(item in outputs for item in candidates):
+    output_keys = {os.path.normcase(item) for item in outputs}
+    if not candidates or any(os.path.normcase(item) in output_keys for item in candidates):
         raise ValueError(f"Empty input or input contains evidence output: {value}")
     members = [file_identity(root, item) for item in sorted(candidates)]
     fingerprint = json.dumps(members, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -267,13 +274,20 @@ def snapshot(root, format_name, report_path, artifact_paths, input_paths):
     report, summary = report_identity(root, report_path, format_name)
     artifacts = sorted((file_identity(root, path) for path in artifact_paths), key=lambda row: row["path"])
     outputs = {report["path"], *(artifact["path"] for artifact in artifacts)}
-    if len(outputs) != len(artifacts) + 1:
+    if len({os.path.normcase(path) for path in outputs}) != len(artifacts) + 1:
         raise ValueError("Report and artifact paths must be distinct.")
     inputs = sorted((input_identity(root, path, outputs) for path in input_paths), key=lambda row: row["path"])
-    if len({item["path"] for item in inputs}) != len(inputs):
+    if len({os.path.normcase(item["path"]) for item in inputs}) != len(inputs):
         raise ValueError("Input paths must be distinct.")
     return {"report": report, "summary": summary, "artifacts": artifacts, "inputs": inputs,
             "verifier": digest(Path(__file__))}
+
+
+def changed_fields(record, actual):
+    changed = [key for key, value in actual.items() if record.get(key) != value]
+    if "verifier" in changed and record.get("verifier") in COMPATIBLE_VERIFIERS:
+        changed.remove("verifier")
+    return changed
 
 
 def run(root: Path, args: list[str]) -> int:
@@ -325,7 +339,7 @@ def run(root: Path, args: list[str]) -> int:
             input_paths = options.input
         evidence = snapshot(root, event["format"], event["report"]["path"],
                             [item["path"] for item in event["artifacts"]], input_paths)
-        changed = [key for key, value in evidence.items() if event.get(key) != value]
+        changed = changed_fields(event, evidence)
         if changed or revision(root) != current:
             raise ValueError("Evidence changed: " + ", ".join(changed or ["Git HEAD during verification"]))
     print(json.dumps({"id": event["id"], "card": event["card"], "kind": event["kind"],

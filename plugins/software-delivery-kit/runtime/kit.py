@@ -13,6 +13,7 @@ from storage import initialized, locked_state, read_state
 from workflow import execute, packet, register, summary
 
 MODULES = ("dashboard", "knowledge", "integrations", "evidence")
+COMMAND_MODULES = {name: name for name in MODULES} | {"build-cache": "build_cache"}
 PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
 MAX_FRAME = 64 * 1024
 MAX_RESULT = 256 * 1024
@@ -165,14 +166,14 @@ def _forward(argv):
     root_parser = argparse.ArgumentParser(add_help=False)
     root_parser.add_argument("--root", default=".")
     args, remainder = root_parser.parse_known_args(argv[1:])
-    module = importlib.import_module(argv[0])
+    module = importlib.import_module(COMMAND_MODULES[argv[0]])
     return module.run(_root(args.root), remainder) or 0
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     try:
-        if argv and argv[0] in MODULES:
+        if argv and argv[0] in COMMAND_MODULES:
             return _forward(argv)
         cli = argparse.ArgumentParser(description=__doc__)
         cli.add_argument("--root", default=".", help="existing target project directory")
@@ -184,14 +185,19 @@ def main(argv=None):
         ):
             parsers.add_parser(command, help=help_text)
         parsers.choices["init"].add_argument("--empty", action="store_true", help="skip the worked example")
-        for command in MODULES:
+        for command in COMMAND_MODULES:
             parsers.add_parser(command, help=f"run {command}")
         register(parsers)
+        parsers.choices["handoff"].epilog = (
+            "For evidence-aware plans, see handoff preview --help or handoff reconcile --help."
+        )
         # Accept --root both before the command and after it.
         root_parser = argparse.ArgumentParser(add_help=False)
         root_parser.add_argument("--root")
         options, commands = root_parser.parse_known_args(argv)
-        if commands and commands[0] in MODULES:
+        if len(commands) > 2 and commands[0] == "handoff" and commands[1] in ("preview", "reconcile"):
+            return importlib.import_module("handoff").run(_root(options.root or "."), commands[1:])
+        if commands and commands[0] in COMMAND_MODULES:
             forward = commands
             if options.root is not None:
                 forward = [commands[0], "--root", options.root, *commands[1:]]
@@ -215,7 +221,8 @@ def main(argv=None):
                 "python": ".".join(map(str, sys.version_info[:3])),
                 "initialized": initialized(root),
                 "optionalCommands": {tool: bool(shutil.which(tool)) for tool in ("git", "gh", "graphrag")},
-                "modules": {name: importlib.util.find_spec(name) is not None for name in MODULES},
+                "modules": {name: importlib.util.find_spec(name) is not None
+                            for name in (*COMMAND_MODULES.values(), "handoff")},
             }
         else:
             result = execute(root, args)
