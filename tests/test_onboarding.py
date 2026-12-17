@@ -29,6 +29,13 @@ class OnboardingTests(unittest.TestCase):
             self.assertTrue((target / install.PREFERENCES_SCRIPT).is_file())
             self.assertFalse((target / install.PROJECT_KIT / "preferences.json").exists())
             self.assertFalse((target / install.PROJECT_KIT / "graph").exists())
+            setup = target / install.PROJECT_KIT / "plugin/skills/delivery-kit-setup/SKILL.md"
+            for instructions in (result.stdout, setup.read_text(encoding="utf-8")):
+                policy = " ".join(instructions.split())
+                self.assertIn("On handoff or resume, trust recorded QA results", policy)
+                self.assertIn("Skip repeat verification of confirmed results", policy)
+                self.assertIn("areas affected by relevant changes", policy)
+                self.assertIn("Preserve mandatory fresh checks, reviews and release gates", policy)
 
         self.assertIn("Start the Coordinator chat title with the star symbol (\u2b50)", result.stdout)
         self.assertIn("Codex should continue with the handoff below in the same chat", result.stdout)

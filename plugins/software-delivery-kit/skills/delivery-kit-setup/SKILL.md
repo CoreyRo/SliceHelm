@@ -38,4 +38,6 @@ For approved GraphRAG work, follow the project-knowledge skill. Confirm the allo
 
 On resume, read `.delivery-kit/preferences.json` before using any integration. The `--show` command validates and displays it without writing. If an older setup lacks the profile, collect the five choices together before enabling optional actions.
 
+On handoff or resume, trust recorded QA results for the same target, inputs, environment and coverage. Skip repeat verification of confirmed results. Check only missing or conflicting evidence and areas affected by relevant changes. Preserve mandatory fresh checks, reviews and release gates.
+
 When the owner requests a preference change, read the existing selections and confirm the requested changes. Keep unspecified values. From the target root, run the preferences command again with `--reconfigure` and all five resulting values. Reread with `--show` and follow the resulting profile. Confirm any tracker migration separately and preserve the prior records. A preference update alone updates the profile and can create the Markdown board. Apply any authorized project-local integration configuration changes separately. In particular, skip MCP operations under the new profile when MCP is off, and verify explicitly approved project-local MCP configuration before using it when switched on.

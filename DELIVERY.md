@@ -33,6 +33,7 @@ A team can prepare delivery checks during implementation, reuse matching build o
 | KIT-02.2 | Reconcile handoffs. Generate a stable payload for each destination. After publication, read back the destination and record a receipt tied to the observed payload. On retry, skip a confirmed identical update, reconcile a missing receipt against the destination before retrying, and surface conflicting readback for resolution. |
 | KIT-02.3 | Reuse isolated builds safely. For a Unity project, key complete build artifacts by source, dependencies, toolchain, target, and configuration. Verify a matching artifact before reuse and rebuild when an input changes or an entry is incomplete or invalid. Run a private, isolated agent playtest and benchmark cold and warm build paths with the same inputs and recorded commands and timings. |
 | KIT-02.4 | Verify the exact head. Run fresh affected tests on the integration head even when its build is reused. Record the head, checks, results, and evidence, and perform exactly one authoritative review for that head. Reuse the recorded result on unchanged handoffs and require new checks and review when the head changes. |
+| KIT-02.5 | QA signoff is authoritative within its scope. The Coordinator accepts it without a second verification. Carry matching results across retries, handoffs, and resumes without duplicate checks or status reads. Verify only affected gaps and retain all required review and release gates. |
 
 ## Integrated acceptance
 
