@@ -1,0 +1,20 @@
+{
+  "name": "slicehelm-marketplace",
+  "interface": {
+    "displayName": "SliceHelm"
+  },
+  "plugins": [
+    {
+      "name": "slicehelm",
+      "source": {
+        "source": "local",
+        "path": "./plugins/software-delivery-kit"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

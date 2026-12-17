@@ -1,6 +1,6 @@
 # Automation recipes
 
-The kit provides design contracts and manual procedures. Each automation is optional and needs an implementation, fixtures, and project-specific credentials or configuration. Keep authorization and publishing decisions with the project's designated roles. Use read access for collection and separate any approved write integration.
+SliceHelm includes project-local cards and activity records, a loopback dashboard, an approved-file knowledge index, and evidence commands. Start with the [runtime guide](RUNTIME.md). Local use needs no external tracker or model provider. The contracts below describe how to extend these features or maintain equivalent records by hand. Confirm the behavior of any adapter before relying on it. External sources and writes require approval for their specific targets.
 
 ## Tracker snapshots and deltas
 

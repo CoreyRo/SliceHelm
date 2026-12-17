@@ -1,6 +1,15 @@
 """Copy the kit's project instructions and Codex skills into an existing directory."""
 
 import argparse
+import hashlib
+from io import BytesIO
+import json
+import os
+import re
+import subprocess
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+from urllib.request import urlopen
+from zipfile import BadZipFile, ZipFile
 from pathlib import Path
 import stat
 import sys
@@ -19,6 +28,10 @@ INSTRUCTIONS = Path("AGENTS.md")
 COMPANION = Path("AGENTS.software-delivery-kit.md")
 SKILL_FILES = tuple(Path(".agents", "skills", name, "SKILL.md") for name in SKILLS)
 ALLOWLIST = (INSTRUCTIONS, *SKILL_FILES)
+TEMPLATE_FILES = tuple(
+    Path("Templates", f"{name}.md")
+    for name in ("AGENTS", "Evidence", "Product-Brief", "Pull-Request", "Retrospective", "Slice")
+)
 
 
 class InstallError(Exception):
@@ -47,13 +60,14 @@ def inspect_path(path, *, directory):
     return True
 
 
-def install(source, target, *, dry_run):
+def install(source, target, *, dry_run, files=None):
     if not inspect_path(target, directory=True):
         raise InstallError(f"Target directory must already exist: {target}")
 
     plan = []
-    for relative in ALLOWLIST:
-        original = source / relative
+    destinations = {path: path for path in ALLOWLIST} if files is None else files
+    for relative, original_path in destinations.items():
+        original = source / original_path
         if not inspect_path(original, directory=False):
             raise InstallError(f"Missing kit file: {original}")
         contents = original.read_bytes()
@@ -87,15 +101,266 @@ def install(source, target, *, dry_run):
             print(f"Created: {relative}")
 
 
+RUNTIME = ("dashboard", "evidence", "integrations", "kit", "knowledge", "storage", "workflow")
+PROJECT_KIT = Path(".delivery-kit")
+PROJECT_MARKETPLACE = Path(".agents", "plugins", "marketplace.json")
+PROJECT_CONFIG = Path(".codex", "config.toml")
+CHECKSUM = re.compile(r"[a-f0-9]{64}")
+COMMIT = re.compile(r"[a-f0-9]{40}")
+ARCHIVE_LIMIT = 20 * 1024 * 1024
+FILE_LIMIT = 1024 * 1024
+
+
+def _archive_files(archive, commit):
+    prefix = f"SliceHelm-{commit}/"
+    names = archive.namelist()
+    if len(names) != len(set(names)):
+        raise InstallError("Duplicate entry in the published archive.")
+    for name in names:
+        parts = name.rstrip("/").split("/")
+        if not name.startswith(prefix) or any(part in ("", ".", "..") for part in parts) or "\\" in name:
+            raise InstallError("Unexpected path in the published archive.")
+
+    roots = [
+        Path(path) for path in ("plugins/slicehelm", "plugins/software-delivery-kit")
+        if prefix + path + "/.codex-plugin/plugin.json" in names
+    ]
+    if len(roots) != 1:
+        raise InstallError("Expected one SliceHelm plugin in the archive.")
+    sources = _source_files(roots[0])
+    payload = {}
+    for path, entry in sources.items():
+        member = archive.getinfo(prefix + entry.as_posix())
+        if member.is_dir() or member.file_size > FILE_LIMIT or stat.S_ISLNK(member.external_attr >> 16):
+            raise InstallError(f"Unsupported archive member: {entry}")
+        payload[path] = archive.read(member)
+    return payload
+
+
+def _source_files(plugin):
+    sources = {path: path for path in (*ALLOWLIST, *TEMPLATE_FILES)}
+    plugin_files = (
+        Path(".codex-plugin", "plugin.json"),
+        Path("skills", "delivery-kit-setup", "SKILL.md"),
+        *(Path(*path.parts[1:]) for path in SKILL_FILES),
+        *TEMPLATE_FILES,
+    )
+    sources.update({PROJECT_KIT / "plugin" / path: plugin / path for path in plugin_files})
+    for module in RUNTIME:
+        name = f"{module}.py"
+        sources[PROJECT_KIT / "runtime" / name] = plugin / "runtime" / name
+    return sources
+
+
+def _runtime_args(runtime, target, command):
+    # Isolated mode ignores PYTHONPATH, the process working directory and user
+    # site packages. Explicitly add only the verified runtime's sibling modules.
+    launcher = (
+        "import runpy, sys; from pathlib import Path; "
+        "sys.argv = sys.argv[1:]; sys.path.insert(0, str(Path(sys.argv[0]).parent)); "
+        "runpy.run_path(sys.argv[0], run_name='__main__')"
+    )
+    return ["-I", "-B", "-c", launcher, str(runtime), "--root", str(target), command]
+
+
+def _marketplace(existing):
+    listing = json.loads(existing.decode("utf-8")) if existing else {
+        "name": "slicehelm-marketplace",
+        "interface": {"displayName": "SliceHelm"},
+        "plugins": [],
+    }
+    if not isinstance(listing, dict) or not isinstance(listing.get("plugins"), list):
+        raise InstallError("Project marketplace must contain a plugins list.")
+    entry = {
+        "name": "slicehelm",
+        "source": {"source": "local", "path": "./.delivery-kit/plugin"},
+        "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+        "category": "Productivity",
+    }
+    for plugin in listing["plugins"]:
+        if not isinstance(plugin, dict):
+            raise InstallError("Invalid plugin in project marketplace.")
+        if plugin.get("name") == "slicehelm":
+            if plugin == entry:
+                return existing
+            raise InstallError("A different SliceHelm marketplace entry exists.")
+    listing["plugins"].append(entry)
+    return (json.dumps(listing, indent=2, ensure_ascii=False) + "\n").encode()
+
+
+def _mcp_config(existing, target):
+    current = existing.decode("utf-8")
+    # JSON basic strings and simple string arrays are also valid TOML.
+    executable = str(Path(sys.executable).resolve())
+    runtime = target / PROJECT_KIT / "runtime" / "kit.py"
+    arguments = _runtime_args(runtime, target, "mcp")
+    block = (
+        "[mcp_servers.slicehelm]\n"
+        f"command = {json.dumps(executable, ensure_ascii=False)}\n"
+        f"args = {json.dumps(arguments, ensure_ascii=False)}\n"
+    )
+    if sys.version_info >= (3, 11):
+        import tomllib
+
+        parsed = tomllib.loads(current)
+        servers = parsed.get("mcp_servers", {})
+        if isinstance(servers, dict) and "slicehelm" in servers:
+            if servers["slicehelm"] == {"command": executable, "args": arguments}:
+                return existing
+            raise InstallError("A different SliceHelm MCP server already exists.")
+    else:
+        # Python 3.10 has no TOML parser in the standard library.
+        # Refuse ambiguous existing settings instead of overwriting them.
+        for line in current.splitlines():
+            if line.count(chr(34) * 3) or line.count(chr(39) * 3):
+                raise InstallError("Use Python 3.11 or newer to merge multiline TOML safely.")
+        if current.endswith(block):
+            return existing
+        if "slicehelm" in current.casefold():
+            raise InstallError("A different SliceHelm MCP server may already exist.")
+
+    if re.search(r"\bmcp_servers[\"']?\s*=", current):
+        raise InstallError("Project MCP configuration uses an inline server table.")
+    separator = "" if not current else "\n" if current.endswith("\n") else "\n\n"
+    updated = current + separator + block
+    if sys.version_info >= (3, 11):
+        result = tomllib.loads(updated)
+        expected = {"command": executable, "args": arguments}
+        if result.get("mcp_servers", {}).get("slicehelm") != expected:
+            raise InstallError("Could not add the SliceHelm MCP configuration safely.")
+    return updated.encode("utf-8")
+
+
+def _read_config(path):
+    if not inspect_path(path, directory=False):
+        return None
+    with path.open("rb") as stream:
+        data = stream.read(FILE_LIMIT + 1)
+    if len(data) > FILE_LIMIT:
+        raise InstallError(f"Project configuration exceeds the size limit: {path.name}")
+    return data
+
+
+def _replace_config(path, original, updated):
+    if original == updated:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if _read_config(path) != original:
+        raise InstallError(f"Project configuration changed during installation: {path.name}")
+    if original is None:
+        with path.open("xb") as stream:
+            stream.write(updated)
+        return
+    temporary = None
+    try:
+        with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+            temporary = Path(stream.name)
+            stream.write(updated)
+        if _read_config(path) != original:
+            raise InstallError(f"Project configuration changed during installation: {path.name}")
+        os.chmod(temporary, stat.S_IMODE(path.stat().st_mode))
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def bootstrap(target, *, commit, checksum, dry_run):
+    if not inspect_path(target, directory=True):
+        raise InstallError("Target directory must already exist.")
+    if not COMMIT.fullmatch(commit) or not CHECKSUM.fullmatch(checksum):
+        raise InstallError("Supply a full commit SHA and archive SHA-256 from the installation guide.")
+    url = f"https://codeload.github.com/CoreyRo/SliceHelm/zip/{commit}"
+    with urlopen(url, timeout=30) as response:
+        contents = response.read(ARCHIVE_LIMIT + 1)
+    if len(contents) > ARCHIVE_LIMIT or hashlib.sha256(contents).hexdigest() != checksum:
+        raise InstallError("Published archive checksum mismatch or size limit exceeded.")
+    with ZipFile(BytesIO(contents)) as archive:
+        payload = _archive_files(archive, commit)
+
+    with TemporaryDirectory(prefix="slicehelm-") as temporary:
+        source = Path(temporary).resolve()
+        for path, data in payload.items():
+            destination = source / path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(data)
+        runtime = source / PROJECT_KIT / "runtime" / "kit.py"
+        _setup(source, target, files={path: path for path in payload}, runtime=runtime, dry_run=dry_run)
+
+
+def setup_local(source, target, *, dry_run):
+    plugins = [
+        path for path in (Path("plugins/slicehelm"), Path("plugins/software-delivery-kit"))
+        if inspect_path(source / path / ".codex-plugin" / "plugin.json", directory=False)
+    ]
+    if len(plugins) != 1:
+        raise InstallError("Expected one SliceHelm plugin in the source checkout.")
+    plugin = plugins[0]
+    _setup(
+        source, target, files=_source_files(plugin), runtime=source / plugin / "runtime" / "kit.py",
+        dry_run=dry_run,
+    )
+
+
+def _setup(source, target, *, files, runtime, dry_run):
+    if not inspect_path(target, directory=True):
+        raise InstallError("Target directory must already exist.")
+    marketplace = target / PROJECT_MARKETPLACE
+    config = target / PROJECT_CONFIG
+    original_marketplace = _read_config(marketplace)
+    original_config = _read_config(config)
+    updated_marketplace = _marketplace(original_marketplace)
+    updated_config = _mcp_config(original_config or b"", target)
+    inspect_path(target / PROJECT_KIT / "state.json", directory=False)
+    install(source, target, dry_run=dry_run, files=files)
+
+    if dry_run:
+        for path, original, updated in (
+            (PROJECT_MARKETPLACE, original_marketplace, updated_marketplace),
+            (PROJECT_CONFIG, original_config, updated_config),
+        ):
+            if original != updated:
+                print(f"Would update: {path}")
+        print(f"Would initialize and verify: {PROJECT_KIT}")
+        return
+
+    executable = str(Path(sys.executable).resolve())
+    subprocess.run([executable, *_runtime_args(runtime, target, "init")], check=True, timeout=30)
+    doctor = subprocess.run(
+        [executable, *_runtime_args(runtime, target, "doctor")],
+        check=True, capture_output=True, timeout=30,
+    )
+    if not json.loads(doctor.stdout).get("initialized"):
+        raise InstallError("Installed SliceHelm runtime did not verify initialization.")
+    _replace_config(marketplace, original_marketplace, updated_marketplace)
+    _replace_config(config, original_config, updated_config)
+    print("SliceHelm runtime and project MCP configuration are ready.")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", type=Path, help="Existing project directory")
     parser.add_argument("--dry-run", action="store_true", help="Show planned changes")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--setup", action="store_true", help="Install the full runtime from this trusted checkout")
+    mode.add_argument("--from-public", action="store_true", help="Install the pinned public runtime")
+    parser.add_argument("--commit", help="Full commit SHA for the published archive")
+    parser.add_argument("--archive-sha256", help="SHA-256 of the published archive")
     args = parser.parse_args(argv)
+    if args.from_public != bool(args.commit and args.archive_sha256) or (
+        not args.from_public and (args.commit or args.archive_sha256)
+    ):
+        parser.error("--from-public requires --commit and --archive-sha256")
 
     try:
-        install(Path(__file__).absolute().parent, args.target.absolute(), dry_run=args.dry_run)
-    except (InstallError, OSError) as error:
+        target = args.target.absolute()
+        if args.setup:
+            setup_local(Path(__file__).absolute().parent, target, dry_run=args.dry_run)
+        elif args.from_public:
+            bootstrap(target, commit=args.commit, checksum=args.archive_sha256, dry_run=args.dry_run)
+        else:
+            install(Path(__file__).absolute().parent, target, dry_run=args.dry_run)
+    except (InstallError, OSError, ValueError, KeyError, BadZipFile, subprocess.SubprocessError) as error:
         print(f"Installation stopped: {error}", file=sys.stderr)
         return 1
     return 0

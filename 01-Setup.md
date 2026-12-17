@@ -1,4 +1,4 @@
-# Set up the kit
+# Set up your project with SliceHelm
 
 ## Start with the project owner
 
@@ -20,9 +20,9 @@ For a new project, create the smallest runnable project using its stack's docume
 
 Run the project's documented install, launch, focused test, regression, and build procedures where available. Record commands and outcomes in [test and delivery evidence](Templates/Evidence.md). Mark missing procedures and skipped checks explicitly. Reuse the same commands when validating your first change.
 
-## Install the documents
+## Choose a local setup
 
-For Codex, follow [INSTALL.md](INSTALL.md) to add the project-local instructions and skills. For a manual setup, adapt [the project instructions template](Templates/AGENTS.md) to your project. Preserve existing guidance and copy only the templates the team wants to maintain. Keep the kit and its relative links together if you copy the guides.
+Use the [one-paste Codex setup or the Python installer](INSTALL.md) to add project-local instructions and skills and initialize the runtime. The default initialization seeds an example board. Keep `.delivery-kit/` local and ignored by Git. Never commit its local state. To maintain the workflow by hand, adapt [the project instructions template](Templates/AGENTS.md) and copy only the templates your team wants to maintain.
 
 Suggested layout for a new project. Adapt the documentation directory and retain existing source and test locations.
 

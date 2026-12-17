@@ -1,0 +1,178 @@
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]
+                      / "plugins" / "software-delivery-kit" / "runtime"))
+import knowledge
+
+
+class KnowledgeTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name).resolve()
+        self.write("orders.md", "# Orders\nExport filtered orders as CSV.\n")
+        self.write("notes.md", "See orders.md for [CSV].")
+
+    def write(self, relative, content):
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    def test_literal_search_and_incremental_index(self):
+        first = knowledge.build_index(self.root, ["orders.md", "notes.md"])
+        self.assertEqual({"indexed": 2, "reused": 0, "removed": 0}, first)
+        [match] = knowledge.search(self.root, "[CSV]")
+        self.assertEqual(("notes.md", 1), (match["path"], match["line"]))
+        [match] = knowledge.search(self.root, "EXPORT FILTERED")
+        self.assertEqual("Orders", match["heading"])
+        self.write("orders.md", "Updated order guidance.")
+        self.assertEqual([], knowledge.search(self.root, "EXPORT FILTERED"))
+        self.assertEqual(["orders.md"], knowledge.index_status(self.root)["stale"])
+        self.assertEqual(1, knowledge.build_index(self.root, ["orders.md", "notes.md"])["reused"])
+        self.assertEqual(1, knowledge.build_index(self.root, ["notes.md"])["removed"])
+
+    def test_impact_and_project_boundary(self):
+        knowledge.build_index(self.root, ["notes.md"])
+        [match] = knowledge.impact(self.root, ["orders.md"])["orders.md"]["references"]
+        self.assertEqual("notes.md", match["path"])
+        for path in ["../outside.md", str(self.root / "orders.md"), ".delivery-kit/secret.md"]:
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                knowledge.build_index(self.root, [path])
+        self.write("large.md", "x" * (knowledge.MAX_BYTES + 1))
+        with self.assertRaises(ValueError):
+            knowledge.build_index(self.root, ["large.md"])
+        alias = self.root / "alias.md"
+        try:
+            alias.symlink_to(self.root / "orders.md")
+        except (OSError, NotImplementedError):
+            return
+        with self.assertRaises(ValueError):
+            knowledge.build_index(self.root, [alias.name])
+
+    def test_graph_contract_requires_approval_and_fresh_inputs_outputs(self):
+        prefix = ".delivery-kit/graph/"
+        executable = self.write("graphrag.exe", "")
+        with patch.object(knowledge.subprocess, "run") as proc:
+            prepared = knowledge.graph_prepare(self.root, ["orders.md"])
+            self.assertEqual({"orders.md"}, prepared["sources"].keys())
+            proc.assert_not_called()
+            with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                knowledge.run(self.root, ["graph-index", "--executable", str(executable)])
+            proc.assert_not_called()
+
+            self.write(prefix + "settings.yaml", "example only")
+            with self.assertRaisesRegex(ValueError, "missing or stale"):
+                knowledge.graph_invoke(self.root, executable, "query", query="a question")
+
+            proc.side_effect = lambda *args, **kwargs: self.write(
+                prefix + "output/index.parquet", "synthetic output"
+            )
+            knowledge.run(self.root, ["graph-index", "--executable", str(executable),
+                                      "--approve-provider"])
+            index_args = proc.call_args.args[0]
+            self.assertEqual(["index", "--root"], index_args[1:3])
+            proc.side_effect = None
+            knowledge.run(self.root, ["graph-query", "--executable", str(executable),
+                                      "--approve-provider", "--method", "global", "--", "--literal"])
+            query_args = proc.call_args.args[0]
+            self.assertEqual(["--method", "global", "--", "--literal"], query_args[-4:])
+            self.assertFalse(proc.call_args.kwargs["shell"])
+
+            self.write(prefix + "output/index.parquet", "changed")
+            with self.assertRaisesRegex(ValueError, "missing or stale"):
+                knowledge.graph_invoke(self.root, executable, "query", query="a question")
+            self.write("orders.md", "Changed source")
+            with self.assertRaisesRegex(ValueError, "corpus is stale"):
+                knowledge.graph_invoke(self.root, executable, "index")
+            self.assertEqual(2, proc.call_count)
+
+    def test_confirmed_archive_preserves_workspace_and_allows_reprepare(self):
+        knowledge.graph_prepare(self.root, ["orders.md"])
+        self.write(".delivery-kit/graph/settings.yaml", "reviewed settings")
+        self.write(".delivery-kit/graph/output/example", "old index")
+        with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+            knowledge.run(self.root, ["graph-archive"])
+        self.assertTrue((self.root / ".delivery-kit/graph").exists())
+        with patch("builtins.print") as output:
+            self.assertEqual(0, knowledge.run(self.root, ["graph-archive", "--confirm"]))
+        archive_path = self.root / json.loads(output.call_args.args[0])["archive"]
+        self.assertEqual("reviewed settings", (archive_path / "settings.yaml").read_text())
+        self.assertEqual("old index", (archive_path / "output/example").read_text())
+        knowledge.graph_prepare(self.root, ["notes.md"])
+        self.assertTrue((archive_path / "input/source-001.txt").is_file())
+        self.assertFalse((self.root / ".delivery-kit/graph/settings.yaml").exists())
+
+    def test_index_rejects_hardlinked_cache(self):
+        original = self.write("untouched.md", "{}")
+        cache = self.root / ".delivery-kit/knowledge.json"
+        cache.parent.mkdir()
+        try:
+            os.link(original, cache)
+        except (OSError, NotImplementedError):
+            cache.write_text("{}")
+            actual_stat = Path.stat
+
+            def linked_cache_stat(path, *args, **kwargs):
+                result = actual_stat(path, *args, **kwargs)
+                if path == cache and kwargs.get("follow_symlinks", True):
+                    return SimpleNamespace(st_mode=result.st_mode, st_nlink=2)
+                return result
+
+            mocked_stat = patch.object(Path, "stat", linked_cache_stat)
+            mocked_stat.start()
+            self.addCleanup(mocked_stat.stop)
+        with self.assertRaises(ValueError):
+            knowledge.build_index(self.root, ["orders.md"])
+        with self.assertRaises(ValueError):
+            knowledge.search(self.root, "orders")
+        self.assertEqual("{}", original.read_text())
+
+    def test_index_first_write_protects_project_state(self):
+        self.assertEqual([], knowledge.search(self.root, "orders"))
+        self.assertFalse((self.root / ".delivery-kit").exists())
+        knowledge.build_index(self.root, ["orders.md"])
+        self.assertEqual("*", (self.root / ".delivery-kit/.gitignore").read_text().strip())
+
+    def test_index_rejects_linked_cache(self):
+        outside = self.write("untouched.md", "{}")
+        cache = self.root / ".delivery-kit/knowledge.json"
+        cache.parent.mkdir()
+        try:
+            cache.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            cache.write_text("{}")
+            actual_lstat = Path.lstat
+
+            def linked_cache_lstat(path):
+                if path == cache:
+                    return SimpleNamespace(st_mode=0o120777)
+                return actual_lstat(path)
+
+            mocked_lstat = patch.object(Path, "lstat", linked_cache_lstat)
+            mocked_lstat.start()
+            self.addCleanup(mocked_lstat.stop)
+        with self.assertRaises(ValueError):
+            knowledge.build_index(self.root, ["orders.md"])
+        with self.assertRaises(ValueError):
+            knowledge.search(self.root, "orders")
+        self.assertEqual("{}", outside.read_text())
+
+    def test_graph_rejects_unreviewed_input(self):
+        knowledge.graph_prepare(self.root, ["orders.md"])
+        self.write(".delivery-kit/graph/input/unreviewed.txt", "outside the manifest")
+        with self.assertRaisesRegex(ValueError, "input scope changed"):
+            knowledge.graph_invoke(self.root, "graphrag", "index")
+
+
+if __name__ == "__main__":
+    unittest.main()
