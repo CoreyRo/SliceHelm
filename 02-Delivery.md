@@ -20,6 +20,8 @@ Each card is scoped through the normal interface. The latter two extend the basi
 
 Use a two-stage gauntlet. Developers complete step 1 before handoff. QA owns integrated verification in steps 2 and 3.
 
+Developers send the handoff only to QA. On receipt, QA sends Main and DevOps one brief testing notice, then one pass/fail result with an evidence link when testing ends. Send defect details only to the responsible owner. Do not duplicate reports.
+
 1. Each card owner checks their acceptance scenario, reviews the changes for code quality and scope, and records focused results. Share a focused demo when feedback can still change the approach.
 2. QA trusts matching developer evidence and runs integrated tests once against the assembled revision or build. Accept its recorded result across handoffs. Repeat only affected checks when relevant inputs change or a required gate calls for a new run. Incremental builds can reuse outputs whose source, dependencies, toolchain, and configuration still match. Use a clean build when the project requires it. For the example, load a known set of orders, apply a filter, export, parse the file, and verify its headers and rows against the filtered list. Exercise the other approved scenarios through the same interface.
 3. Record applicable formal QA, build validation, full regression, and user acceptance once the slice is integrated. Run narrow checks first. Distinguish automated results, actual workflow observations, and user acceptance. One evidence owner collects the card results and integrated checks in the slice record. Preserve output references and record unavailable or skipped checks. Resolve material gaps with the owner before recording delivery.
