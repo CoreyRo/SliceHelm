@@ -22,7 +22,7 @@ Run the project's documented install, launch, focused test, regression, and buil
 
 ## Install the documents
 
-Copy [the project instructions template](Templates/AGENTS.md) to the project root as `AGENTS.md` if that filename is supported. For an existing instructions file, merge the applicable sections. Copy the product brief and any templates the team wants to maintain. Keep the kit and its relative links together if you copy the guides. Place optional skill files where your environment discovers them, or use them as ordinary documents.
+For Codex, follow [INSTALL.md](INSTALL.md) to add the project-local instructions and skills. For a manual setup, adapt [the project instructions template](Templates/AGENTS.md) to your project. Preserve existing guidance and copy only the templates the team wants to maintain. Keep the kit and its relative links together if you copy the guides.
 
 Suggested layout for a new project. Adapt the documentation directory and retain existing source and test locations.
 
