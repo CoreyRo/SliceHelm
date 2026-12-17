@@ -9,8 +9,16 @@ Use to plan evidence before delivery or evaluate whether a slice is ready to clo
 
 1. Each card owner briefly checks acceptance and code quality with the narrowest meaningful check. Add a focused regression case when needed. Schedule formal QA, applicable full regression, build validation, and user acceptance for the integrated slice.
 2. Assign one owner for the integrated evidence record. Card owners contribute focused results and links. The evidence owner reconciles those inputs and records checks, revision or build identity, environment and inputs, expected and observed results, and artifact references.
-3. Reuse incremental build outputs only when their source and dependency inputs, toolchain, and configuration still match the intended build. Rebuild on mismatch or uncertainty. Run fresh integrated tests against the assembled slice and its identified build or revision. Follow any project requirement for a clean build.
+3. Reuse incremental build outputs only when their source and dependency inputs, toolchain, and configuration still match the intended build. Rebuild on mismatch or uncertainty. Have QA run integrated tests once for the assembled target. Use that signoff across departments. Follow any project requirement for a clean build.
 4. Verify the user workflow end to end, including important failure cases. For iterative interface changes, share a labeled preview while it can still be adjusted. Label whether evidence is from a preview, an automated check, or an observed run.
 5. Report passes, failures, skipped checks, blocked checks, and pending acceptance plainly. Record where verification happened and who accepted it when applicable. Use the selected tracker and approved local evidence records. Skip dashboard publication and GitHub evidence links when the corresponding choices are off. Close only against the agreed acceptance conditions.
+
+## Reuse across retries, handoffs, and resumes
+
+QA signoff is authoritative within its scope. The Coordinator accepts it without a second verification. Pass the evidence link, verified target, outcome, and remaining gaps to the next owner. A new chat, owner, or delivery attempt alone requires no new verification. Use the recorded result when the required revision or artifact, relevant inputs, environment, scenario, and acceptance criteria still match. Carry failures and skips forward with their original status.
+
+Do not poll or reread confirmed status. Wait for a completion event or a concrete change. If evidence is missing, ambiguous, contradictory, or stale, resolve the specific gap with the smallest relevant read or check. Rerun only affected checks and their dependents. Record what changed and link the unaffected results.
+
+Preserve required fresh integration tests, clean builds, exact-revision review, live release checks, and explicit approvals. A matching build alone proves no test outcome. Renew review for a changed head and satisfy each mandatory gate at its required time.
 
 For `EXPORT-01`, check CSV escaping at the card level. For integrated acceptance, apply a filter in the interface, download the result, and compare exported rows and headers with expected fixture data. Exercise a relevant denial or empty-result case and record the build and outcome.

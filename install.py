@@ -132,6 +132,11 @@ Record GraphRAG as deferred in the project checkpoint if I decline, later
 confirmation is pending, or verification is incomplete. Record it as verified
 only after an approved index and sample query both succeed. Include the evidence.
 
+On handoff or resume, trust recorded QA results for the same target, inputs,
+environment and coverage. Skip repeat verification of confirmed results.
+Check only missing or conflicting evidence and areas affected by relevant changes.
+Preserve mandatory fresh checks, reviews and release gates.
+
 SliceHelm GraphRAG guide:
 https://github.com/CoreyRo/SliceHelm/blob/main/04-GraphRAG-and-MCP.md
 """

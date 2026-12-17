@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins/software-delivery-kit/runtime"))
 
 import evidence
-from storage import locked_state
+from storage import locked_state, read_state
 
 
 TAP = """TAP version 13
@@ -147,12 +147,26 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "report"):
             self.reuse(event)
 
-    def test_mandatory_evidence_cannot_be_reused(self):
-        for kind in ("integrated", "final", "uat", "playtest"):
-            with self.subTest(kind=kind):
-                event = self.record(kind)
-                self.assertEqual(self.invoke("verify", event["id"])["kind"], kind)
-                with self.assertRaisesRegex(ValueError, "fresh"):
+    def test_mandatory_evidence_reuse_requires_same_head_and_matching_snapshot(self):
+        events = [self.record(kind) for kind in ("integrated", "final", "uat", "playtest")]
+        before = read_state(self.root)
+        for event in events:
+            with self.subTest(kind=event["kind"]):
+                self.assertEqual(self.reuse(event), event)
+                with self.assertRaisesRegex(ValueError, "settings"):
+                    self.reuse(event, "v2")
+        self.assertEqual(read_state(self.root), before)
+        self.source.write_text("changed", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "inputs"):
+            self.reuse(events[0])
+        self.source.write_text("first", encoding="utf-8")
+        (self.root / "unrelated.txt").write_text("outside selection", encoding="utf-8")
+        self.git("add", "unrelated.txt")
+        self.commit("unrelated")
+        for event in events:
+            with self.subTest(kind=event["kind"]):
+                self.assertFalse(self.invoke("verify", event["id"])["headMatches"])
+                with self.assertRaisesRegex(ValueError, "Git HEAD"):
                     self.reuse(event)
 
     def test_paths_cannot_escape_root_or_read_state(self):

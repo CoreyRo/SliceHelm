@@ -12,7 +12,7 @@ These examples run from the SliceHelm checkout. For an installed plugin, use the
 
 Each command prints the evidence ID, card, kind, recorded Git revision, whether current HEAD matches, and test counts. The state entry retains the parent card when available, timestamp, report and artifact SHA-256 digests, a verifier fingerprint, input digests and explicit settings. Verification reparses the report and checks current content against the recorded digests. A focused result can remain reusable after an unrelated commit. Changed, added or removed relevant input files, changed settings, incompatible verifier changes and changed evidence outputs invalidate reuse. Supply the full current input selection and settings again when checking reuse.
 
-Use `--kind integrated`, `final`, `playtest`, or `uat` when recording a passing automated report associated with that validation. Reuse refuses all four kinds. Run the required fresh checks and record each new result. Separately document actual user workflow observations and approvals when applicable.
+Use `--kind integrated`, `final`, `playtest`, or `uat` when recording a passing automated report associated with that validation. Reuse accepts these four kinds only when the recorded revision matches current Git HEAD and all input, setting and integrity checks pass. Even an unrelated commit requires a fresh check for these kinds. Reuse returns the existing record without running validation or creating a new result. Separately document actual user workflow observations and approvals when applicable.
 
 Node TAP support expects TAP 13, completed plans, sequential test numbers and the Node totals footer. JUnit support covers unnamespaced UTF-8 `testsuite` and `testsuites` reports with explicit test cases. When present, suite counts must match observed cases and results. Both formats require at least one passing case and reject failures, malformed structure or inconsistent counts. TAP skips and TODOs and JUnit skips are counted separately. Inspect these counts against your own acceptance criteria. XML DTDs and reports over 32 MiB are rejected.
 
@@ -20,7 +20,7 @@ The CLI records files as they exist when invoked. Capture the report and record 
 
 ## Handoff evidence and build receipts
 
-Use [handoff preview](INTEGRATIONS.md#handoff-preview-and-reconciliation) to collect verified results for a specific scope and destination. All selected records must match current Git HEAD and their recorded input, report and artifact digests. Completion and release require fresh integrated or final evidence on the scope card itself. A focused result eligible for reuse does not fulfill that requirement.
+Use [handoff preview](INTEGRATIONS.md#handoff-preview-and-reconciliation) to collect verified results for a specific scope and destination. All selected records must match current Git HEAD and their recorded input, report and artifact digests. Completion and release require integrated or final evidence on the scope card itself that passes verification at current HEAD. A focused result eligible for reuse does not fulfill that requirement.
 
 For a portable build cache, declare the complete inputs and build settings, including toolchain, platform, architecture, configuration and any relevant files outside Git tracking. Run the first command before building and save its `key` as PREBUILD_KEY. Run the build through your trusted build process. Use fresh outputs outside the selected inputs and run the second command only after the build succeeds.
 

@@ -332,8 +332,10 @@ def run(root: Path, args: list[str]) -> int:
             raise ValueError(f"Unknown evidence ID: {options.id}")
         input_paths = [item["path"] for item in event["inputs"]]
         if options.command == "reuse":
-            if event["kind"] != "focused":
-                raise ValueError("This evidence kind requires a fresh check.")
+            if event["kind"] not in KINDS:
+                raise ValueError("Unknown evidence kind.")
+            if event["kind"] != "focused" and event["revision"] != current:
+                raise ValueError("Git HEAD changed. This evidence kind requires a fresh check.")
             if settings(options.setting) != event["settings"]:
                 raise ValueError("Evidence settings changed.")
             input_paths = options.input

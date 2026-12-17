@@ -18,6 +18,8 @@ Codex needs access to the public source and permission to write in the project. 
 
 Start with a vertical slice: one outcome a person can exercise through the normal interface. For **Export filtered orders as CSV** (**EXPORT-01**), apply a status filter, select Export CSV, and verify the download contains the matching rows. Record the requested behavior, who owns it, and the observed result. Empty exports and special characters can be added as scenarios when they are in scope. A visible first slice gives the team feedback while changes are still small. Before assigning parallel work, confirm the host has available capacity and each worker has a ready task with its own write scope. One focused check per card keeps coordination light, while integrated checks catch failures that appear when the full workflow comes together.
 
+QA signoff is authoritative within its scope. The Coordinator accepts it without a second verification. Carry [verification evidence](.agents/skills/verification-evidence/SKILL.md) across handoffs, retries, and resumes. Reuse matching results without polling or rereading confirmed status. If the CSV fixture changes, rerun the checks that depend on it. Keep every required integration, review, and release gate.
+
 Try it with one already requested change. Fill in the [slice template](Templates/Slice.md), run the scenario, and record the result in the [evidence template](Templates/Evidence.md). Use [Markdown Kanban](.agents/skills/markdown-kanban/SKILL.md) to manage the local board. Adopt a dedicated board or automate checks when recurring upkeep justifies it.
 
 - [Install the kit](INSTALL.md) with Codex or Python and verify the local setup.
