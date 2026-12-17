@@ -21,6 +21,7 @@ DEFAULTS = {
     "dashboard": "off",
     "mcp": "on",
     "graphrag": "defer",
+    "qa_merge": "off",
 }
 
 
@@ -43,7 +44,9 @@ class PreferencesTests(unittest.TestCase):
 
     def save(self, *args, root=None, **overrides):
         options = {**DEFAULTS, **overrides}
-        flags = [item for key, value in options.items() for item in (f"--{key}", value)]
+        if "qa_merge" not in overrides:
+            options.pop("qa_merge")
+        flags = [item for key, value in options.items() for item in ("--" + key.replace("_", "-"), value)]
         return self.invoke(*flags, *args, root=root)
 
     def assert_success(self, process, expected):
@@ -86,7 +89,7 @@ class PreferencesTests(unittest.TestCase):
         original = b"# My existing cards\r\n"
         self.cards.write_bytes(original)
         self.assert_success(self.save(), DEFAULTS)
-        changed = dict(tracker="linear", github="on", dashboard="on", mcp="off", graphrag="local")
+        changed = dict(tracker="linear", github="on", dashboard="on", mcp="off", graphrag="local", qa_merge="off")
         refused = self.save(**changed)
         self.assertEqual(refused.returncode, 1)
         self.assertIn("--reconfigure", refused.stderr)
@@ -98,6 +101,27 @@ class PreferencesTests(unittest.TestCase):
             {**DEFAULTS, "graphrag": "existing"},
         )
         self.assertEqual(self.cards.read_bytes(), original)
+
+    def test_legacy_preferences_default_to_off_without_rewriting(self):
+        legacy = {**DEFAULTS, "github": "on"}
+        legacy.pop("qa_merge")
+        raw = json.dumps(legacy).encode()
+        self.preferences.write_bytes(raw)
+        self.assert_success(self.invoke("--show"), {**legacy, "qa_merge": "off"})
+        self.assertEqual(self.preferences.read_bytes(), raw)
+
+    def test_qa_merge_requires_explicit_opt_in_and_github(self):
+        self.assertEqual(self.save(qa_merge="on").returncode, 1)
+        self.assertFalse(self.preferences.exists())
+        self.assertFalse(self.cards.exists())
+        github = {**DEFAULTS, "github": "on"}
+        self.assert_success(self.save(github="on"), github)
+        enabled = {**github, "qa_merge": "on"}
+        self.assert_success(self.save("--reconfigure", github="on", qa_merge="on"), enabled)
+        self.assert_success(self.save("--reconfigure", github="on", mcp="off"), {**enabled, "mcp": "off"})
+        self.assert_success(self.save("--reconfigure"), DEFAULTS)
+        self.preferences.write_text(json.dumps({**DEFAULTS, "qa_merge": "on"}), encoding="utf-8")
+        self.assertEqual(self.invoke("--show").returncode, 1)
 
     def test_linear_does_not_create_cards(self):
         chosen = {**DEFAULTS, "tracker": "linear"}

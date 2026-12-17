@@ -12,7 +12,7 @@ If the Codex app exposes `mcp__codex_app__set_thread_title` and the Coordinator 
 
 ## Choose project knowledge setup
 
-Before running setup, the Coordinator asks for all five choices in one prompt and waits for your reply. You can accept the defaults or override individual choices.
+Before running setup, the Coordinator asks for all six choices in one prompt and waits for your reply. You can accept the defaults or override individual choices.
 
 | Setting | Choices | Default |
 | --- | --- | --- |
@@ -21,6 +21,9 @@ Before running setup, the Coordinator asks for all five choices in one prompt an
 | Local dashboard | `on` or `off` | `off` |
 | Local search via MCP | `on` or `off` | `on` |
 | Microsoft GraphRAG | `local`, `existing`, or `defer` | `defer` |
+| Allow QA to squash-merge approved slice PRs? | Yes (`on`) or No (`off`) | No (`off`) |
+
+Set `qa_merge` to `on` with `--qa-merge on` only after you explicitly answer Yes and enable GitHub. QA must verify the reviewed head, sign off, satisfy required checks and repository protections, and honor any holds or personal approval requirements before merging. Older projects without `qa_merge` default to `off`.
 
 For example, reply “Use the defaults, but turn MCP off.” Choosing an integration records intent. Remote access requires separate authorization for the account and scope. Installation does not authorize costs or credentials. The Coordinator skips disabled integrations and offers the dashboard only when enabled.
 
@@ -43,12 +46,12 @@ The setup command installs runtime files, templates, project instructions, and t
 After setup, run the preferences command from the target project's root. Replace `TARGET` with that project's path and substitute your choices for the defaults shown here.
 
 ```sh
-python .delivery-kit/runtime/preferences.py --root "TARGET" --tracker markdown --github off --dashboard off --mcp on --graphrag defer
+python .delivery-kit/runtime/preferences.py --root "TARGET" --tracker markdown --github off --dashboard off --mcp on --graphrag defer --qa-merge off
 ```
 
-The command saves these five string choices in `.delivery-kit/preferences.json`. Markdown creates `SLICEHELM-CARDS.md` at the project root. Use [Markdown Kanban](.agents/skills/markdown-kanban/SKILL.md) to manage those cards. Linear becomes the tracker once access to the approved project is verified. [Integration guide](INTEGRATIONS.md)
+The command saves these six string choices in `.delivery-kit/preferences.json`. Markdown creates `SLICEHELM-CARDS.md` at the project root. Use [Markdown Kanban](.agents/skills/markdown-kanban/SKILL.md) to manage those cards. Linear becomes the tracker once access to the approved project is verified. [Integration guide](INTEGRATIONS.md)
 
-When resuming work, the Coordinator and skills read the saved preferences before using integrations. Run `python .delivery-kit/runtime/preferences.py --root "TARGET" --show` to inspect them. To change them, ask your Coordinator to reconfigure SliceHelm. Review the current choices, run the preferences command with `--reconfigure` and all five updated values, and apply the corresponding local configuration while preserving unrelated settings. Skip any disabled integration, even if it has an existing configuration. Preserve existing cards and confirm the authoritative tracker after a switch.
+When resuming work, the Coordinator and skills read the saved preferences before using integrations. Run `python .delivery-kit/runtime/preferences.py --root "TARGET" --show` to inspect them. To change them, ask your Coordinator to reconfigure SliceHelm. Review the current choices, run the preferences command with `--reconfigure` and all six updated values, and apply the corresponding local configuration while preserving unrelated settings. Skip any disabled integration, even if it has an existing configuration. Preserve existing cards and confirm the authoritative tracker after a switch.
 
 The generated `.codex/config.toml` contains absolute interpreter and runtime paths, and the generated project marketplace points into `.delivery-kit/plugin`. These entries are specific to the target checkout and should not be shared as portable team configuration. For a Git target, keep `.codex/config.toml`, `.agents/plugins/marketplace.json`, and `.delivery-kit/` local with the `.git/info/exclude` file in that target repo when appropriate. The SliceHelm source repo `.agents/plugins/marketplace.json` is a separate tracked team catalog. `.git/info/exclude` only hides untracked files; if these settings are already tracked in a shared project, preserve the portable configuration and leave generated SliceHelm paths out of commits.
 
