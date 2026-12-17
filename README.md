@@ -8,17 +8,17 @@ A small feature can scatter across requests, tracker cards, code reviews, and te
 
 ## Start with Codex
 
-Open your intended project in Codex and paste this request.
+Open a chat for your intended project in Codex and paste this request. Keep that chat as your **⭐ Coordinator** and send new work requests there so project decisions and delivery evidence stay together.
 
 ```text
-Set up SliceHelm only in the project I have open. Find the actual project root and read its instructions. Make a temporary clone of https://github.com/CoreyRo/SliceHelm, review INSTALL.md and install.py, and run python install.py "TARGET" --setup from the clone with TARGET replaced by the actual project root. Preserve the target project's files and existing configuration. Check that doctor reports a healthy initialized runtime. Stop and report any conflict, and report the files and configuration added. Leave external integrations disconnected. Help me plan only one change I have already requested.
+Act as my ⭐ Coordinator in this chat. Read INSTALL.md at https://github.com/CoreyRo/SliceHelm and ask for all five setup choices in one prompt. Then set up this project with my choices, preserve existing files, and verify setup.
 ```
 
-Codex needs access to the public source and permission to write in the project. The local workflow uses Python 3.10 or newer and needs no GitHub or Linear account. The [installation guide](INSTALL.md) covers direct Python use and manual Markdown setup.
+Codex needs access to the public source and permission to write in the project. The Coordinator asks once before setup about your tracker, GitHub, dashboard, MCP, and graph search. The defaults use project-local Markdown cards in `SLICEHELM-CARDS.md` and local MCP, with GitHub and the dashboard off and graph search deferred. The local workflow uses Python 3.10 or newer and needs no GitHub or Linear account. The [installation guide](INSTALL.md) covers direct Python use and manual Markdown setup.
 
 Start with a vertical slice: one outcome a person can exercise through the normal interface. For **Export filtered orders as CSV** (**EXPORT-01**), apply a status filter, select Export CSV, and verify the download contains the matching rows. Record the requested behavior, who owns it, and the observed result. Empty exports and special characters can be added as scenarios when they are in scope. A visible first slice gives the team feedback while changes are still small. One focused check per card keeps coordination light, while integrated checks catch failures that appear when the full workflow comes together.
 
-Try it with one already requested change. Fill in the [slice template](Templates/Slice.md), run the scenario, and record the result in the [evidence template](Templates/Evidence.md). A Markdown list works as the tracker. Adopt a dedicated board or automate checks when recurring upkeep justifies it.
+Try it with one already requested change. Fill in the [slice template](Templates/Slice.md), run the scenario, and record the result in the [evidence template](Templates/Evidence.md). Use [Markdown Kanban](.agents/skills/markdown-kanban/SKILL.md) to manage the local board. Adopt a dedicated board or automate checks when recurring upkeep justifies it.
 
 - [Install the kit](INSTALL.md) with Codex or Python and verify the local setup.
 - [Set up your project](01-Setup.md) and record its starting point.
@@ -26,7 +26,19 @@ Try it with one already requested change. Fill in the [slice template](Templates
 - [Use the runtime](RUNTIME.md) for local cards, worker activity, and project status.
 - [Explore automation recipes](03-Automation.md) and their manual equivalents.
 
-Picture your project notes as cards on a table. [Microsoft GraphRAG](04-GraphRAG-and-MCP.md) draws lines between related cards, so a question about why an export leaves out certain orders can connect the request, decision, and test. Check the original notes because those links can be wrong. MCP gives an assistant a standard way to ask a separate tool to search your notes.
+## Update SliceHelm
+
+In your **⭐ Coordinator** chat, say **“Update SliceHelm.”** The Coordinator should fetch the official repository and plugin updates even when the installed version appears current, preserve local edits, and verify the refreshed setup. See [the update procedure](INSTALL.md#update-slicehelm).
+
+If the project does not yet have the `slicehelm-update` skill, bootstrap it in the Coordinator chat with this request:
+
+```text
+Fetch and read https://github.com/CoreyRo/SliceHelm/blob/main/.agents/skills/slicehelm-update/SKILL.md, then follow it to update SliceHelm in this project. Preserve local edits and verify the result.
+```
+
+SliceHelm Normal Work defaults to up to four concurrent subagents when delegation is authorized. Configure Codex for seven or more if you plan to use Swarm. An explicit Swarm uses all seven slots when seven independent tasks are ready and capacity permits. If the limit is unset, Codex chooses its own default. [Worker capacity](CAPACITY.md) · [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
+
+Picture your project notes as cards on a table. Microsoft GraphRAG draws lines between related cards, so a question about why an export leaves out certain orders can connect the request, decision, and test. Check the original notes because those links can be wrong. MCP gives an assistant a standard way to ask a separate tool to search your notes. During setup, your Coordinator will offer to set up graph search locally now, connect an approved existing backend, or defer. [Graph search and MCP guide](04-GraphRAG-and-MCP.md)
 
 ## Try one slice
 
@@ -52,3 +64,5 @@ Open a skill directly as Markdown or select it in Codex from the project where i
 | [slice-operations](.agents/skills/slice-operations/SKILL.md) | Plan and deliver an end-to-end user outcome |
 | [project-knowledge](.agents/skills/project-knowledge/SKILL.md) | Find and verify relevant project knowledge |
 | [verification-evidence](.agents/skills/verification-evidence/SKILL.md) | Connect acceptance to reproducible checks |
+| [markdown-kanban](.agents/skills/markdown-kanban/SKILL.md) | Manage local delivery cards |
+| `slicehelm-update` (see the [update procedure](INSTALL.md#update-slicehelm)) | Fetch and safely apply official SliceHelm updates |

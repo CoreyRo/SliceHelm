@@ -1,6 +1,6 @@
 {
   "name": "slicehelm",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Plan, track, and verify a software delivery slice in the current project.",
   "homepage": "https://github.com/CoreyRo/SliceHelm",
   "repository": "https://github.com/CoreyRo/SliceHelm",
@@ -8,6 +8,6 @@
   "interface": {
     "displayName": "SliceHelm",
     "shortDescription": "Set up a local delivery workflow.",
-    "defaultPrompt": "Set up SliceHelm in this project."
+    "defaultPrompt": "Set up SliceHelm in this project, make this chat the primary Coordinator, and ask me whether to set up Microsoft GraphRAG locally, use an approved backend, or defer."
   }
 }

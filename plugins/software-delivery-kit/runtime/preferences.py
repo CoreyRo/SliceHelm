@@ -1,0 +1,176 @@
+"""Read and save explicit project onboarding choices."""
+
+import argparse
+import json
+import os
+import stat
+import tempfile
+from pathlib import Path
+
+
+CHOICES = {
+    "tracker": ("markdown", "linear"),
+    "github": ("on", "off"),
+    "dashboard": ("on", "off"),
+    "mcp": ("on", "off"),
+    "graphrag": ("local", "existing", "defer"),
+}
+CARDS = """# SliceHelm cards
+
+Copy this template for each approved slice. Replace the bracketed fields and use
+stable, unique card IDs. Use one of these statuses: backlog, ready, in_progress,
+review, done, blocked. Record the evidence link or path and the observed result
+when closing a card.
+
+## [SLICE-ID] — [User outcome]
+
+- Parent: none
+- Status: backlog
+- Owner: [Coordinator]
+- Blocked by: [Prerequisite card IDs or none]
+- Acceptance: Given [starting state], when [action through the normal entry
+  point], then [expected result].
+- Integrated evidence: [Result and link]
+
+### [SLICE-ID.1] — [Testable scenario]
+
+- Parent: [SLICE-ID]
+- Status: backlog
+- Owner: [Assignee]
+- Blocked by: [Prerequisite card IDs or none]
+- Acceptance: Given [starting state], when [action], then [expected result].
+- Evidence: [Result and link]
+"""
+
+
+def checked_path(path, *, directory=False, optional=False):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        if optional:
+            return False
+        raise
+    reparse = getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    if stat.S_ISLNK(info.st_mode) or reparse:
+        raise ValueError(f"Linked path is unsupported: {path}")
+    if directory:
+        if not stat.S_ISDIR(info.st_mode):
+            raise ValueError(f"Expected a directory: {path}")
+    elif not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError(f"Expected a regular, unlinked file: {path}")
+    return True
+
+
+def project_root(raw):
+    parts = raw.parts[1:] if raw.anchor else raw.parts
+    if ".." in parts or (raw.anchor and not raw.is_absolute()):
+        raise ValueError("Use a project path without traversal or a drive-relative path.")
+    if os.name == "nt":
+        is_reserved = getattr(os.path, "isreserved", lambda part: Path(part).is_reserved())
+        if any(":" in part or part.endswith((".", " ")) or is_reserved(part) for part in parts):
+            raise ValueError("Use a project path without reserved Windows names or aliases.")
+        if raw.anchor.startswith(("\\\\?\\", "\\\\.\\")):
+            raise ValueError("Windows device paths are unsupported.")
+    root = raw if raw.is_absolute() else Path.cwd() / raw
+    for ancestor in reversed(root.parents):
+        checked_path(ancestor, directory=True)
+    checked_path(root, directory=True)
+    return root
+
+
+def read_preferences(path):
+    if not checked_path(path, optional=True):
+        return None
+    with path.open("rb") as stream:
+        raw = stream.read(1025)
+    if len(raw) > 1024:
+        raise ValueError("Preferences exceed the supported size.")
+    current = json.loads(raw.decode("utf-8"))
+    if (
+        not isinstance(current, dict)
+        or current.keys() != CHOICES.keys()
+        or any(current[key] not in options for key, options in CHOICES.items())
+    ):
+        raise ValueError("Invalid project preferences.")
+    return current
+
+
+def write_atomic(path, content, *, replace=False):
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".slicehelm-", delete=False) as stream:
+            temporary = Path(stream.name)
+            stream.write(content.encode("utf-8"))
+            stream.flush()
+            os.fsync(stream.fileno())
+        if replace:
+            checked_path(path)
+            os.replace(temporary, path)
+        elif os.name == "nt":
+            # Windows rename fails if the destination already exists.
+            os.rename(temporary, path)
+        else:
+            # Publish a complete file without replacing a concurrently created entry.
+            os.link(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def save_preferences(root, path, selections, reconfigure):
+    lock = path.with_name("preferences.lock")
+    try:
+        lock.mkdir()
+    except FileExistsError as exc:
+        raise ValueError("Preferences are locked by another writer. Retry after it finishes.") from exc
+    try:
+        current = read_preferences(path)
+        if current is not None and current != selections and not reconfigure:
+            raise ValueError("Preferences already exist. Supply --reconfigure to change them.")
+        if selections["tracker"] == "markdown":
+            cards = root / "SLICEHELM-CARDS.md"
+            if not checked_path(cards, optional=True):
+                try:
+                    write_atomic(cards, CARDS)
+                except FileExistsError:
+                    checked_path(cards)
+        if current != selections:
+            write_atomic(path, json.dumps(selections, indent=2) + "\n", replace=current is not None)
+        return selections
+    finally:
+        lock.rmdir()
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, required=True, help="Existing project after SliceHelm setup")
+    operation = parser.add_mutually_exclusive_group()
+    operation.add_argument("--show", action="store_true", help="Read saved preferences without changing files")
+    operation.add_argument("--reconfigure", action="store_true", help="Replace saved selections explicitly")
+    for key, options in CHOICES.items():
+        parser.add_argument(f"--{key}", choices=options)
+    args = parser.parse_args(argv)
+    selections = {key: getattr(args, key) for key in CHOICES}
+    if args.show and any(value is not None for value in selections.values()):
+        parser.error("--show cannot be combined with selections")
+    if not args.show and any(value is None for value in selections.values()):
+        parser.error("Supply all five selections: --tracker, --github, --dashboard, --mcp, --graphrag.")
+    try:
+        root = project_root(args.root)
+        directory = root / ".delivery-kit"
+        checked_path(directory, directory=True)
+        path = directory / "preferences.json"
+        if args.show:
+            result = read_preferences(path)
+            if result is None:
+                raise ValueError("Project preferences have not been saved.")
+        else:
+            result = save_preferences(root, path, selections, args.reconfigure)
+    except (OSError, ValueError) as exc:
+        parser.exit(1, f"SliceHelm preferences: {exc}\n")
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

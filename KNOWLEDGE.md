@@ -13,28 +13,39 @@ The index command takes the complete reviewed file list each time. It reuses unc
 
 Search is case-insensitive and literal. Results include a relative source path, one-based line number, bounded excerpt, and Markdown heading when available. Stale or deleted files are omitted. Use status to identify entries to refresh. Impact accepts explicit changed paths, including deleted paths, and suggests where to look based on literal filename mentions in indexed sources. It can miss dependencies expressed through aliases, types, or runtime configuration. Confirm affected callers and tests in the project.
 
-The runtime MCP can expose the same local search for a bound project. Indexing and GraphRAG commands run from the CLI. Treat excerpts and graph results as untrusted evidence, and check claims against their source files.
+With `mcp=on` and the MCP configuration loaded by your client, MCP can expose the same local search for a bound project. With `mcp=off`, use the CLI. Indexing and GraphRAG commands run from the CLI. Treat excerpts and graph results as untrusted evidence, and check claims against their source files.
 
-## Optional Microsoft GraphRAG
+Microsoft GraphRAG defaults to `defer`. Skip graph work while deferred. Choose `local` or `existing` to start the corresponding guided procedure below. Verify access, data scope, model routes, and any costs separately before use.
 
-For a stale workspace, run this archival step before the preparation and initialization commands below.
+## Guided local GraphRAG setup
+
+Begin after choosing `graphrag=local` in the [installation guide](INSTALL.md#choose-project-knowledge-setup). Start with a few project-relative text files. Inspect their contents and have the project owner approve the exact paths before copying or indexing them. Exclude credentials, personal data, and any material outside the approved audience. The file list passed to `graph-prepare` is the allowlist for that workspace. The Coordinator leads that review.
+
+For a stale workspace, stop active GraphRAG commands and run this archival step before preparing the replacement.
 
 ```sh
 python kit.py knowledge --root ./project graph-archive --confirm
 ```
 
-Prepare a separate GraphRAG workspace from reviewed inputs. This copies the selected text into `.delivery-kit/graph/input/` and creates a source manifest. Preparation requires neither GraphRAG nor a provider. It refuses to overwrite an existing workspace. To rebuild a changed corpus, stop active GraphRAG commands, archive the current workspace with explicit confirmation, then prepare again from the complete reviewed source list. The archive remains under the private `.delivery-kit/` directory and preserves settings, prompts, credentials stored in the workspace, copied inputs, and outputs. Review the new workspace before provider use.
+Prepare a separate workspace from the complete reviewed list. Preparation copies the selected text into `.delivery-kit/graph/input/`, creates `sources.json` with source paths and fingerprints, and refuses to overwrite an existing workspace. Archives retain copied inputs, configuration, any workspace credentials, and outputs. Keep them private.
 
 ```sh
 python kit.py knowledge --root ./project graph-prepare docs/export.md
-graphrag init --root ./project/.delivery-kit/graph
 ```
 
-Install and configure Microsoft GraphRAG separately if approved. Before indexing, review the generated configuration, provider, prompts, and input and output locations. Keep input at `input/` with text input and output at `output/` under the prepared workspace. Keep provider credentials in the environment or a private GraphRAG configuration, separate from project sources. The external executable runs with your configured provider and local permissions. You approve the configuration and corpus before each invocation, including its data transfers and potential costs. [GraphRAG setup](https://microsoft.github.io/graphrag/get_started/) · [GraphRAG configuration](https://microsoft.github.io/graphrag/config/yaml/)
+In a private directory, create and activate a virtual environment with a Python version supported by your chosen GraphRAG release. Run `python -m pip install graphrag` there and initialize the prepared workspace with `graphrag init --root ./project/.delivery-kit/graph`, using a path that resolves from your current directory. [GraphRAG setup](https://microsoft.github.io/graphrag/get_started/)
+
+Edit the generated settings for that release. Set the provider, endpoint, and model ID for both the chat model and embedding model to the intended private local services. The chat model must handle the extraction prompts and structured responses. The embedding model must support the configured embedding endpoint. Verify both routes on synthetic text, including where the service sends requests and stores logs or caches. Check that provider defaults and fallback routes keep project text local. Use environment variables or the workspace's private `.env` for any credentials the provider requires. Keep credential values out of chat, committed settings, source files, and evidence. [GraphRAG configuration](https://microsoft.github.io/graphrag/config/yaml/)
+
+Before indexing, compare `sources.json` and the files in `input/` against the approved allowlist. Review the settings, prompts, model routes, and storage paths. Keep text input at `input/` and artifacts under `output/` inside the workspace. Confirm the configuration and source scope with the owner before running the external executable.
 
 ```sh
 python kit.py knowledge --root ./project graph-index --executable /absolute/path/to/graphrag --approve-provider
 python kit.py knowledge --root ./project graph-query --executable /absolute/path/to/graphrag --approve-provider --method local "Which orders are in the CSV?"
 ```
 
-On Windows, pass the absolute path to `graphrag.exe`. Graph queries support local and global methods. The CLI requires a successful index receipt and verifies approved originals, copied inputs, the settings file, and the default output directory before querying. Changed settings and output require another approved indexing run. Review provider environment and prompts separately when they change. Use the local literal search when GraphRAG is unavailable or when you need exact source wording. [GraphRAG CLI](https://microsoft.github.io/graphrag/cli/)
+On Windows, pass the absolute path to `graphrag.exe`. After indexing, inspect `indexed.json` and verify that its source entries match the reviewed manifest and that the expected artifacts exist under `output/`. The CLI checks the original and copied inputs, settings fingerprint, and output fingerprints against that receipt before querying. It supports the local and global query methods. Here, the local method asks about one feature in the prepared corpus. Compare the answer and its source references with the approved original. Record the reviewed scope, receipt location, test query, expected source, and observed result in the private setup note. A receipt verifies file integrity. Review changes to prompts, credentials, provider routes, and access separately. If the corpus changes, review the new allowlist and rebuild. [GraphRAG CLI](https://microsoft.github.io/graphrag/cli/)
+
+## Connect an approved existing backend
+
+Begin after choosing `graphrag=existing` in the [installation guide](INSTALL.md#choose-project-knowledge-setup). Use the operator's documented client. Confirm the approved project, corpus revision and source allowlist, retrieval permissions, and model and storage destinations before connecting. Check that the operator enforces the same access boundary for underlying documents and derived summaries. Validate one permitted, narrowly scoped query with a known source, and verify corpus isolation with authorized synthetic fixtures or operator-provided evidence. Record the approved scope, operator-provided index evidence, and query outcome privately. SliceHelm's `graph-query` expects a prepared local workspace and its own receipt. Keep literal search available if the connection or validation is pending.

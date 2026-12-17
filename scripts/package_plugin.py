@@ -17,7 +17,8 @@ def sync_package(root, *, check):
     pairs.extend((path, path) for path in TEMPLATE_FILES)
     stale = []
     for source, relative in pairs:
-        contents = (root / source).read_bytes()
+        # Markdown mirrors use LF regardless of the source checkout's line endings.
+        contents = (root / source).read_bytes().replace(b"\r\n", b"\n")
         destination = plugin / relative
         if destination.exists() and destination.read_bytes() == contents:
             continue
