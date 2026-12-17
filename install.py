@@ -30,7 +30,11 @@ SKILLS = (
 )
 INSTRUCTIONS = Path("AGENTS.md")
 COMPANION = Path("AGENTS.software-delivery-kit.md")
-SKILL_FILES = tuple(Path(".agents", "skills", name, "SKILL.md") for name in SKILLS)
+CLOSE_REFERENCE = Path("skills/slice-operations/references/close.md")
+SKILL_FILES = (
+    *(Path(".agents", "skills", name, "SKILL.md") for name in SKILLS),
+    Path(".agents") / CLOSE_REFERENCE,
+)
 ALLOWLIST = (INSTRUCTIONS, *SKILL_FILES)
 TEMPLATE_FILES = tuple(
     Path("Templates", f"{name}.md")
@@ -171,6 +175,19 @@ rerun the setup preferences command with --reconfigure and the revised choices.
 """
 
 
+CLOSE_COPIES = (Path(".agents") / CLOSE_REFERENCE, PROJECT_KIT / "plugin" / CLOSE_REFERENCE)
+
+
+def _validate_close_reference(payload):
+    # Releases before the closure guide shipped neither copy and linked neither.
+    if all(path in payload for path in CLOSE_COPIES):
+        return
+    for path in CLOSE_COPIES:
+        skill = payload.get(path.parents[1] / "SKILL.md")
+        if path in payload or skill is None or b"references/close.md" in skill:
+            raise InstallError("Incomplete slice-operations references/close.md payload.")
+
+
 def _archive_files(archive, commit):
     prefix = f"SliceHelm-{commit}/"
     names = archive.namelist()
@@ -199,10 +216,13 @@ def _archive_files(archive, commit):
         del sources[PREFERENCES_SCRIPT]
     payload = {}
     for path, entry in sources.items():
+        if path in CLOSE_COPIES and prefix + entry.as_posix() not in names:
+            continue
         member = archive.getinfo(prefix + entry.as_posix())
         if member.is_dir() or member.file_size > FILE_LIMIT or stat.S_ISLNK(member.external_attr >> 16):
             raise InstallError(f"Unsupported archive member: {entry}")
         payload[path] = archive.read(member)
+    _validate_close_reference(payload)
     return payload
 
 

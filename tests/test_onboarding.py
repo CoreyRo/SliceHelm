@@ -30,10 +30,11 @@ class OnboardingTests(unittest.TestCase):
             self.assertFalse((target / install.PROJECT_KIT / "preferences.json").exists())
             self.assertFalse((target / install.PROJECT_KIT / "graph").exists())
             setup = target / install.PROJECT_KIT / "plugin/skills/delivery-kit-setup/SKILL.md"
-            skill = Path("skills/optimization-coordinator/SKILL.md")
-            canonical = (ROOT / ".agents" / skill).read_bytes()
-            self.assertEqual((target / ".agents" / skill).read_bytes(), canonical)
-            self.assertEqual((target / install.PROJECT_KIT / "plugin" / skill).read_bytes(), canonical)
+            for skill in (Path("skills/optimization-coordinator/SKILL.md"),
+                          Path("skills/slice-operations/references/close.md")):
+                canonical = (ROOT / ".agents" / skill).read_bytes()
+                self.assertEqual((target / ".agents" / skill).read_bytes(), canonical)
+                self.assertEqual((target / install.PROJECT_KIT / "plugin" / skill).read_bytes(), canonical)
             for instructions in (result.stdout, setup.read_text(encoding="utf-8")):
                 policy = " ".join(instructions.split())
                 self.assertIn("May QA merge eligible PRs after required checks pass? No (default) or Yes.", policy)

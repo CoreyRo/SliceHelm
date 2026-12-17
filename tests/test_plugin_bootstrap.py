@@ -21,26 +21,37 @@ from scripts.package_plugin import sync_package
 
 ROOT = Path(__file__).resolve().parents[1]
 REVISION = "a" * 40
+CLOSE = Path("skills/slice-operations/references/close.md")
 
 
-def make_archive(*, extra=None, omit_recent=False):
+def make_archive(*, extra=None, omit_recent=False, omit_close=(), legacy=False):
     contents = BytesIO()
     prefix = f"SliceHelm-{REVISION}/"
     plugin = ROOT / "plugins" / "software-delivery-kit"
     if not plugin.exists():
         plugin = ROOT / "plugins" / "slicehelm"
     with ZipFile(contents, "w") as archive:
+        def add_file(path, base, side):
+            relative = path.relative_to(base)
+            name = prefix + path.relative_to(ROOT).as_posix()
+            if relative == CLOSE and (legacy or side in omit_close):
+                return
+            if legacy and relative == Path("skills/slice-operations/SKILL.md"):
+                archive.writestr(name, "# Slice operations before selective loading")
+            else:
+                archive.write(path, name)
+
         for path in (*install.ALLOWLIST, *install.TEMPLATE_FILES):
             if omit_recent and set(install.NEW_SKILLS).intersection(path.parts):
                 continue
-            archive.write(ROOT / path, prefix + path.as_posix())
+            add_file(ROOT / path, ROOT / ".agents" if path.parts[0] == ".agents" else ROOT, "project")
         for path in plugin.rglob("*"):
             if omit_recent and {*install.NEW_SKILLS, "preferences.py"}.intersection(
                 path.relative_to(plugin).parts
             ):
                 continue
             if path.is_file() and "__pycache__" not in path.parts:
-                archive.write(path, prefix + path.relative_to(ROOT).as_posix())
+                add_file(path, plugin, "plugin")
         if extra:
             archive.writestr(prefix + extra, "unsafe")
     return contents.getvalue()
@@ -55,6 +66,22 @@ def run_bootstrap(target, payload, *, dry_run=False, checksum=None):
 
 
 class BootstrapTests(unittest.TestCase):
+    def test_legacy_release_without_close_references(self):
+        with tempfile.TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+            target = Path(directory).resolve()
+            run_bootstrap(target, make_archive(legacy=True))
+            for base in (target / ".agents", target / install.PROJECT_KIT / "plugin"):
+                self.assertTrue((base / "skills/slice-operations/SKILL.md").is_file())
+                self.assertFalse((base / CLOSE).exists())
+
+    def test_missing_required_close_references_fail_before_writing(self):
+        for omitted in (("project",), ("plugin",), ("project", "plugin")):
+            with self.subTest(omitted=omitted), tempfile.TemporaryDirectory() as directory:
+                target = Path(directory).resolve()
+                with self.assertRaises(install.InstallError):
+                    run_bootstrap(target, make_archive(omit_close=omitted))
+                self.assertEqual(list(target.iterdir()), [])
+
     def test_archive_before_new_skills_and_preferences_remains_installable(self):
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory).resolve()
@@ -105,6 +132,8 @@ class BootstrapTests(unittest.TestCase):
             self.assertEqual(json.loads(first_marketplace)["name"], "my-market")
             self.assertTrue((target / install.PROJECT_KIT / "state.json").is_file())
             self.assertTrue((target / install.PREFERENCES_SCRIPT).is_file())
+            for base in (target / ".agents", target / install.PROJECT_KIT / "plugin"):
+                self.assertEqual((base / CLOSE).read_bytes(), (ROOT / ".agents" / CLOSE).read_bytes())
             for name in install.NEW_SKILLS:
                 self.assertTrue((target / f".agents/skills/{name}/SKILL.md").is_file())
                 self.assertTrue((target / install.PROJECT_KIT / f"plugin/skills/{name}/SKILL.md").is_file())

@@ -12,7 +12,7 @@ from tempfile import NamedTemporaryFile
 sys.dont_write_bytecode = True
 SOURCE_ROOT = Path(__file__).absolute().parents[1]
 sys.path.insert(0, str(SOURCE_ROOT))
-from install import COMPANION, INSTRUCTIONS, InstallError, inspect_path, _source_files
+from install import COMPANION, INSTRUCTIONS, InstallError, inspect_path, _source_files, _validate_close_reference
 
 
 PLUGIN_ROOTS = (Path("plugins/slicehelm"), Path("plugins/software-delivery-kit"))
@@ -67,6 +67,7 @@ def _plan(source, baseline, target):
     source, baseline, target = roots
     new_paths = _source_files(_plugin_root(source))
     old_paths = _source_files(_plugin_root(baseline))
+    baseline_payload = {}
     changes = []
     for relative, original in sorted(new_paths.items()):
         _relative(relative)
@@ -75,6 +76,8 @@ def _plan(source, baseline, target):
         if after is None:
             raise InstallError(f"Missing new release file: {new_file}")
         previous = _read(baseline / _relative(old_paths[relative]))
+        if previous is not None and "slice-operations" in relative.parts:
+            baseline_payload[relative] = previous.contents
         destination = target / relative
         if relative == INSTRUCTIONS:
             # A companion marks an install whose primary instructions belong to the project.
@@ -93,6 +96,7 @@ def _plan(source, baseline, target):
         else:
             action, detail = "conflict", "target differs from the baseline"
         changes.append(Change(destination, before, after, action, detail))
+    _validate_close_reference(baseline_payload)
     return changes
 
 

@@ -19,7 +19,12 @@ OPTIMIZATION_FILES = (
     Path(".agents/skills/optimization-coordinator/SKILL.md"),
     Path(".delivery-kit/plugin/skills/optimization-coordinator/SKILL.md"),
 )
+CLOSE_FILES = (
+    Path(".agents/skills/slice-operations/references/close.md"),
+    Path(".delivery-kit/plugin/skills/slice-operations/references/close.md"),
+)
 NEW_FILES = (
+    *CLOSE_FILES,
     *OPTIMIZATION_FILES,
     ADDITION,
     Path(".delivery-kit/plugin/skills/slicehelm-update/SKILL.md"),
@@ -99,7 +104,7 @@ class UpdateTests(unittest.TestCase):
     def test_upgrade_from_1_2_1_adds_both_optimization_copies(self):
         baseline = update._source_files(update.PLUGIN_ROOTS[1])
         for path in NEW_FILES:
-            if path not in OPTIMIZATION_FILES:
+            if path not in (*OPTIMIZATION_FILES, *CLOSE_FILES):
                 self.write(self.old, baseline[path], b"new file")
                 self.write(self.target, path, b"new file")
         code, text = self.run_update("--apply")
@@ -108,8 +113,31 @@ class UpdateTests(unittest.TestCase):
             self.assertIn(f"create: {path.as_posix()}", text)
             self.assertEqual((self.target / path).read_bytes(), b"new file")
 
+    def test_partial_close_baseline_fails_before_writing(self):
+        baseline = update._source_files(update.PLUGIN_ROOTS[1])
+        for path in CLOSE_FILES:
+            with self.subTest(path=path):
+                self.write(self.old, baseline[path], b"old reference")
+                code, text = self.run_update("--apply")
+                self.assertEqual(code, 1, text)
+                self.assertEqual((self.target / SKILL).read_bytes(), b"old instructions")
+                self.assertFalse(any((self.target / item).exists() for item in CLOSE_FILES))
+                (self.old / baseline[path]).unlink()
+
+    def test_linked_close_missing_from_baseline_fails_before_writing(self):
+        baseline = update._source_files(update.PLUGIN_ROOTS[1])
+        for path in CLOSE_FILES:
+            with self.subTest(path=path):
+                skill = path.parents[1] / "SKILL.md"
+                self.write(self.old, baseline[skill], b"[closure rules](references/close.md)")
+                code, text = self.run_update("--apply")
+                self.assertEqual(code, 1, text)
+                self.assertIn("references/close.md", text)
+                self.assertEqual((self.target / SKILL).read_bytes(), b"old instructions")
+                self.write(self.old, baseline[skill], b"unchanged")
+
     def test_local_edit_or_occupied_addition_fails_preflight(self):
-        for path in (SKILL, ADDITION, *OPTIMIZATION_FILES):
+        for path in (SKILL, ADDITION, *OPTIMIZATION_FILES, *CLOSE_FILES):
             with self.subTest(path=path):
                 self.write(self.target, path, b"local edit")
                 code, text = self.run_update("--apply")
