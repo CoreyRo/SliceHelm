@@ -5,6 +5,10 @@ description: Coordinate explicitly requested parallel execution for a bounded so
 
 # Swarm
 
+Reuse workers where practical. Give only role-specific instructions, excerpts and acceptance criteria initially. Retrieve more on demand without inheriting whole conversations. After assignment send only changed requirements, dependencies, blockers and decisions. Never resend unchanged context or a whole packet. Use completion events without polling, staffing summaries or procedural boilerplate.
+
+Before assigning work, follow [PM intake and department routing](../department-delegation/SKILL.md). Wait for PM card IDs. PM never tests.
+
 Use only when the user requests Swarm or explicitly opts into equivalent parallel coordination for the current assignment. Gather the approved scope, expected outputs, dependencies, concurrency limit, and available resources. Prior authorizations expire with their assignment.
 
 1. Before launching, confirm usable host capacity and active allocations, count independently ready assignments, and verify prerequisites, access, ownership, and resource limits. Split ready work by output and exclusive write paths. Keep prerequisite work serial. Schedule one owner for each shared environment, test database, costly compute resource, or build lane that cannot safely support concurrent use.

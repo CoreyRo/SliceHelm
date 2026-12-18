@@ -1,6 +1,6 @@
 # Handoff, review and closure
 
-On assembled handoff QA sends Main and DevOps one short testing notice, then pass/fail with an approved evidence link after testing. One QA owner runs the [integrated gauntlet](../../verification-evidence/SKILL.md). Route defect details only to the responsible owner. Retry only affected checks and dependents. Stop testing at pass or a documented blocker.
+Follow [card routing](../../department-delegation/SKILL.md). QA sends PM the verdict with evidence for cards and release notes. Reserve QA loops for full regression after slice completion. Verify builds only at milestone completion. One QA owner records [verification evidence](../../verification-evidence/SKILL.md). Retry only affected checks and dependents. Stop testing at pass or a documented blocker.
 
 Reconcile parent, children and dependencies from the [QA handoff](../../department-delegation/SKILL.md) and recorded changes. Across departments and resumes avoid routine polling, duplicate evidence, tests, review and status reads. Revalidate only evidence affected by changed inputs. Preserve required regression, build, approval and release gates.
 

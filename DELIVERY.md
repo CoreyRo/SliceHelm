@@ -49,3 +49,37 @@ Build from an empty isolated cache, repeat with identical inputs to verify warm 
 | KIT-03.4 | Verify the packaged skills and an integrated handoff, unchanged retry, affected change, and merge decision. Confirm routine delivery leaves optimization dormant. |
 | KIT-03.5 | 1.3.1 — Group the sixth preference with setup. Verify No by default, legacy omission and off handing merge back to the owner, rejection of `--qa-merge on` without `github=on`, and authorized QA merge only after all gates pass. |
 | KIT-03.6 | 1.3.2 — Load only the guidance needed for the current stage. Verify that handoff, review, and close stop when the close reference or required evidence is missing. Confirm fresh installs and upgrades include the reference, preserve local edits, and reject incomplete packages before writing. |
+
+# KIT-04 — PM-first intake and verification routing
+
+Status: **Complete** · Parent: **Unset** (no clear existing epic or milestone) · Tracker: **DELIVERY.md**
+
+The Coordinator relays every owner request to PM and waits for PM to return card IDs and statuses before assigning department work. PM deduplicates against the backlog, infers an existing epic and milestone independently when clear, and otherwise leaves each unset. PM records scope, acceptance, owner, dependencies and card IDs, but never tests. Tiny requests remain in this flow: PM reports their ID and status to the Coordinator at intake and completion. Departments report starts to PM. Developers run the smoke loop and hand off only to QA; work without a testable outcome returns to PM for completion review. QA reviews immediately, reuses matching verified checks without repetition, runs quick card UAT and build checks, and returns a verdict to PM with evidence. QA sends defect details directly to the responsible owner and does not run loops outside full regression at slice completion. Exclude generated QA and build folders from knowledge scanning.
+
+| Card | Scope and acceptance |
+| --- | --- |
+| KIT-04.1 | **Complete.** Coordinator-to-PM intake. Relay every request to PM and wait for IDs/statuses before department assignment. PM deduplicates backlog, records scope, acceptance, owner and dependencies, and infers epic and milestone independently only when clear; otherwise leave unset. |
+| KIT-04.2 | **Complete.** Tiny request routing. Keep tiny work in PM-first intake. PM reports its ID/status to Coordinator at intake and completion; departments report starts to PM. PM never tests. |
+| KIT-04.3 | **Complete.** Developer smoke and QA review. Developers run the smoke loop and hand off only to QA. Non-testable work returns to PM. QA reviews on receipt, reuses matching verified results, confirms card IDs, performs quick card UAT and build checks, and returns a verdict to PM with card and release-note evidence. QA sends no evidence to the Coordinator. Route defects directly to their owner. |
+| KIT-04.4 | **Complete.** Regression timing and status. QA runs no loop outside full regression at slice completion. PM tracks status and reports card IDs/statuses to Coordinator without testing. |
+| KIT-04.5 | **Complete.** Knowledge scan exclusions. Exclude generated QA and build folders; verify generated artifacts do not enter knowledge results. |
+
+Completion evidence: `python -B -m unittest discover -s tests -v` — 98 run, 87 passed, 11 skipped (before link-only fix); final package `--check`, `git diff --check`, 92 relative link path checks, and 19 skill frontmatter checks passed. Live end-to-end messaging acceptance and release were not performed.
+
+# KIT-05 — Incremental workflow and evidence reuse
+
+Status: **Implemented locally** · Parent: **Unset** (no clear existing epic or milestone) · Tracker: **DELIVERY.md**
+
+Deduplicate proposed work against existing backlog and preserve only delta changes. Read board state incrementally for scoped intake, scope changes and closure. Keep role context minimal. Preserve evidence fingerprints across unrelated commits; QA performs quick UAT only for uncovered card acceptance. Run full regression after the slice. Build verification belongs at the milestone and supersedes prior card-level builds. Knowledge scans incrementally exclude generated artifacts, logs, caches, dependencies and temporary files. Route evidence to PM; send only verified status to the Coordinator. Record events without boilerplate. Fresh installs and upgrades inherit the workflow.
+
+| Card | Scope and acceptance |
+| --- | --- |
+| KIT-05.1 | **Implemented locally.** Delta-only backlog updates and worker reuse. Deduplicate scope against existing cards, assign workers only the new or changed requirements, reuse existing IDs where applicable, and reuse workers for related follow-up when available. |
+| KIT-05.2 | **Implemented locally.** Incremental board reads and role context. Read the complete scoped board only at intake, scope change and closure; load minimal context for each role. |
+| KIT-05.3 | Durable evidence and targeted QA. Evidence fingerprints remain valid across unrelated commits. QA runs quick UAT for uncovered card acceptance only; full regression runs after the slice. |
+| KIT-05.4 | **Implemented locally.** Milestone build verification only. Verify builds at milestone level and supersede prior card-level build results. |
+| KIT-05.5 | **Implemented locally.** Incremental knowledge exclusions. Target generated artifacts, logs, caches, dependencies and temporary files for exclusion, without rescanning unaffected content. |
+| KIT-05.6 | **Implemented locally.** Minimal workflow events and routing. Send evidence to PM, verified status only to the Coordinator, and record events without boilerplate. |
+| KIT-05.7 | **Implemented locally.** Install and upgrade inheritance. Fresh installations and upgrades receive the incremental workflow and preserve applicable local state. |
+
+Local implementation evidence on `codex/pm-qa-routing`, based on `2b81edb`: `python -B -m unittest discover -s tests -v` — 89 passed, 11 skipped; skipped-only retry — 5 additional pass; six Windows symlink skips. Fresh-install and upgrade comparison found 47 managed files identical, state preserved, and zero repeat changes. Package parity, skill frontmatter, relative links and whitespace checks passed. No live external routing, independent QA signoff or release is claimed.

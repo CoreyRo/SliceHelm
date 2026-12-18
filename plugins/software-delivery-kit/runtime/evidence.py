@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import re
 import stat
 import subprocess
@@ -19,9 +20,12 @@ from storage import locked_state, read_state
 KINDS = ("focused", "integrated", "final", "playtest", "uat")
 REPORT_LIMIT = 32 * 1024 * 1024
 TAP_TOTALS = {"tests", "suites", "pass", "fail", "cancelled", "skipped", "todo"}
-# LF and CRLF fingerprints for the immediately preceding, report-compatible verifier.
+# LF and CRLF fingerprints for the report-compatible verifiers.
 # Recheck compatibility when changing validation or the evidence format.
 COMPATIBLE_VERIFIERS = {
+    "04c52e82ed2a16e7d6bc3957d6014a9f5b1deed919603c4070c1c3d4343b7721",
+    "04da821950dda404c0e4ec8ef018f42c67b55508cacef67a092b775c11d52a41",
+
     "755b9ae37a7fa321002541f3488896a847d7bc42b1d0b1b2af61a5f605a03fc4",
     "4d54593bf886a9a406fbc32ad009fdb1d4d84f36274f8f10a297d488800f0535",
 }
@@ -270,6 +274,11 @@ def settings(values):
     return result
 
 
+def environment_digest():
+    facts = [platform.system(), platform.release(), platform.machine(), platform.python_version()]
+    return hashlib.sha256(json.dumps(facts).encode("utf-8")).hexdigest()
+
+
 def snapshot(root, format_name, report_path, artifact_paths, input_paths):
     report, summary = report_identity(root, report_path, format_name)
     artifacts = sorted((file_identity(root, path) for path in artifact_paths), key=lambda row: row["path"])
@@ -280,11 +289,13 @@ def snapshot(root, format_name, report_path, artifact_paths, input_paths):
     if len({os.path.normcase(item["path"]) for item in inputs}) != len(inputs):
         raise ValueError("Input paths must be distinct.")
     return {"report": report, "summary": summary, "artifacts": artifacts, "inputs": inputs,
-            "verifier": digest(Path(__file__))}
+            "environment": environment_digest(), "verifier": digest(Path(__file__))}
 
 
 def changed_fields(record, actual):
     changed = [key for key, value in actual.items() if record.get(key) != value]
+    if "environment" in changed and "environment" not in record and record.get("verifier") in COMPATIBLE_VERIFIERS:
+        changed.remove("environment")
     if "verifier" in changed and record.get("verifier") in COMPATIBLE_VERIFIERS:
         changed.remove("verifier")
     return changed
@@ -334,8 +345,8 @@ def run(root: Path, args: list[str]) -> int:
         if options.command == "reuse":
             if event["kind"] not in KINDS:
                 raise ValueError("Unknown evidence kind.")
-            if event["kind"] != "focused" and event["revision"] != current:
-                raise ValueError("Git HEAD changed. This evidence kind requires a fresh check.")
+            if not event.get("environment") and event["revision"] != current:
+                raise ValueError("Legacy evidence lacks an environment fingerprint for cross-revision reuse.")
             if settings(options.setting) != event["settings"]:
                 raise ValueError("Evidence settings changed.")
             input_paths = options.input

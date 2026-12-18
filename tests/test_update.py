@@ -101,6 +101,28 @@ class UpdateTests(unittest.TestCase):
         for path in NEW_FILES:
             self.assertIn(f"already-current: {path.as_posix()}", text)
 
+    def test_updated_project_matches_fresh_policy_and_preserves_local_state(self):
+        import install
+
+        fresh = self.target.parent / "fresh"
+        fresh.mkdir()
+        with redirect_stdout(StringIO()):
+            install.setup_local(update.SOURCE_ROOT, fresh, dry_run=False, no_mcp=True)
+        # Use the real current payload against the synthetic prior release.
+        with redirect_stdout(StringIO()):
+            code = update.main([str(self.target), "--baseline", str(self.old), "--apply"])
+        self.assertEqual(code, 0)
+        for path in update._source_files(update.PLUGIN_ROOTS[1]):
+            with self.subTest(path=path):
+                self.assertEqual((fresh / path).read_bytes(), (self.target / path).read_bytes())
+        policy = (fresh / "AGENTS.md").read_text(encoding="utf-8")
+        for rule in ("complete scoped board", "only changed requirements", "role-specific",
+                     "across unrelated commits", "Verify builds only at milestone completion",
+                     "Index only changed files", "only verified statuses"):
+            self.assertIn(rule, policy)
+        self.assertEqual((self.target / CONFIG).read_bytes(), b"local configuration")
+        self.assertEqual((self.target / STATE).read_bytes(), b"local state")
+
     def test_upgrade_from_1_2_1_adds_both_optimization_copies(self):
         baseline = update._source_files(update.PLUGIN_ROOTS[1])
         for path in NEW_FILES:

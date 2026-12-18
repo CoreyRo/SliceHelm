@@ -17,8 +17,13 @@ MAX_BYTES = 128 * 1024
 MAX_QUERY = 500
 TEXT_TYPES = {".md", ".txt", ".rst", ".py", ".js", ".ts", ".tsx", ".cs",
               ".go", ".java", ".rb", ".rs", ".sql", ".html", ".css"}
-BLOCKED = {"node_modules", "vendor", "dist", "build", "__pycache__",
-           "secrets", "credentials", "private"}
+BLOCKED = {"node_modules", "vendor", "dist", "build", "builds", "qa",
+           "qa-results", "qa-reports", "qa-artifacts", "build-output",
+           "testresults", "test-results", "coverage", "bin", "obj", "__pycache__",
+           "secrets", "credentials", "private", "log", "logs", "cache", "caches",
+           "temp", "tmp", "dependencies", "deps", "venv", "target", "out",
+           "test-output", "qa-output", "qa-logs", "artifacts"}
+BLOCKED_SUFFIXES = {".log", ".tmp", ".temp", ".cache", ".bak", ".swp", ".pyc"}
 SENSITIVE = {"secret", "credential", "password", "token", "private-key"}
 
 
@@ -44,15 +49,22 @@ def checked_path(base, relative):
     return current
 
 
-def source(base, relative):
+def source_path(base, relative):
     path = checked_path(base, relative)
     parts = path.relative_to(base).parts
     if (any(part.startswith(".") or part.casefold() in BLOCKED for part in parts)
+            or path.name.startswith("~")
+            or any(ext.casefold() in BLOCKED_SUFFIXES for ext in path.suffixes)
             or any(word in path.stem.casefold() for word in SENSITIVE)
             or path.suffix.casefold() not in TEXT_TYPES):
         raise ValueError("Path is outside the supported source scope.")
     if not path.is_file():
         raise ValueError("An existing regular source file is required.")
+    return path
+
+
+def source(base, relative):
+    path = source_path(base, relative)
     with path.open("rb") as stream:
         data = stream.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES or b"\0" in data:
@@ -95,7 +107,7 @@ def lines_with_headings(text):
         yield number, line, heading
 
 
-def build_index(root, paths):
+def build_index(root, paths, *, refresh=False):
     base = root_path(root)
     if not 1 <= len(paths) <= MAX_FILES:
         raise ValueError(f"Supply between 1 and {MAX_FILES} approved files.")
@@ -104,14 +116,17 @@ def build_index(root, paths):
     current = {}
     reused = 0
     for candidate in paths:
-        path, contents = source(base, candidate)
-        digest = fingerprint(contents)
-        entry = old.get(path, {})
-        if entry.get("digest") == digest and "text" in entry:
-            current[path] = entry
+        checked = source_path(base, candidate)
+        relative = checked.relative_to(base).as_posix()
+        info = checked.stat()
+        stamp = [info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_ino]
+        entry = old.get(relative, {})
+        if not refresh and entry.get("stamp") == stamp and "text" in entry and "digest" in entry:
+            current[relative] = entry
             reused += 1
-        else:
-            current[path] = {"digest": digest, "text": contents}
+            continue
+        path, contents = source(base, candidate)
+        current[path] = {"digest": fingerprint(contents), "text": contents, "stamp": stamp}
     atomic_json(checked_path(state, "knowledge.json"), current)
     return {"indexed": len(current), "reused": reused, "removed": len(old.keys() - current.keys())}
 
@@ -149,8 +164,16 @@ def search(root, query, limit=5):
         raise ValueError("Limit must be between 1 and 20.")
     base = root_path(root)
     entries = read_json(state_directory(base), "knowledge.json", {})
-    matches = ranked_matches(dict(fresh_entries(base, entries)), query)
-    return [match for _, match in zip(range(limit), matches)]
+    results = []
+    for path in sorted(entries):
+        entry = entries[path]
+        if query.casefold() not in entry.get("text", "").casefold():
+            continue
+        for match in ranked_matches(dict(fresh_entries(base, {path: entry})), query):
+            results.append(match)
+            if len(results) == limit:
+                return results
+    return results
 
 
 def index_status(root):
@@ -296,7 +319,10 @@ def run(root, args):
     parser = argparse.ArgumentParser(prog="kit.py knowledge")
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("index", "impact", "graph-prepare"):
-        commands.add_parser(name).add_argument("paths", nargs="+")
+        command = commands.add_parser(name)
+        command.add_argument("paths", nargs="+")
+        if name == "index":
+            command.add_argument("--refresh", action="store_true", help="ignore cached file metadata")
     commands.add_parser("status")
     commands.add_parser("graph-archive").add_argument("--confirm", action="store_true", required=True)
     search_parser = commands.add_parser("search")
@@ -315,7 +341,7 @@ def run(root, args):
                      getattr(options, "query", None), getattr(options, "method", "local"))
         return 0
     if options.command == "index":
-        result = build_index(root, options.paths)
+        result = build_index(root, options.paths, refresh=options.refresh)
     elif options.command == "impact":
         result = impact(root, options.paths)
     elif options.command == "status":

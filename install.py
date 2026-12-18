@@ -137,10 +137,26 @@ Record GraphRAG as deferred in the project checkpoint if I decline, later
 confirmation is pending, or verification is incomplete. Record it as verified
 only after an approved index and sample query both succeed. Include the evidence.
 
-Use a two-stage gauntlet. Developers record focused checks before handoff.
-QA trusts matching developer results and runs the integrated workflow, applicable
-regression and build validation once per candidate. Accept scoped QA signoff
-without a second verification. Preserve all required gates and authorizations.
+Relay each instruction to PM and wait for card IDs before assigning work.
+PM checks the backlog first, creates only missing cards and infers existing
+epic and milestone links independently, leaving unknown links unset.
+PM never tests. PM immediately sends IDs and statuses to the Coordinator
+after intake and when PM work finishes. Departments immediately send PM
+the ID and In progress, then report non-testable completion directly to PM.
+For testable work, loop smoke checks and fixes until passing or blocked.
+Developers record focused checks before handoff only to QA.
+QA immediately sends PM the ID and In review, then Pass or Fail with evidence for cards and release notes.
+QA sends nothing to the Coordinator.
+Send fixes directly to the responsible department. QA trusts matching developer results
+and never repeats verified tests. Use quick uncovered card UAT only.
+QA loops only during full regression after slice completion. Verify builds only at milestone completion.
+- Read the complete scoped board at intake, scope changes and closure only. Between events retrieve changed cards and affected dependencies. Never rescan the backlog routinely.
+- Reuse available workers where practical. Start with role-specific instructions, source excerpts and acceptance criteria. Fetch details on demand without inheriting whole chats. After assignment send only changed requirements, dependencies, blockers and decisions. Never resend the packet.
+- Fingerprint relevant inputs, configuration, environment and coverage. Preserve matching evidence across unrelated commits. Recheck only invalidated coverage. Keep exact-revision review, approval and release gates separate.
+- Use completion events instead of polling. PM reports only verified statuses and card IDs to Coordinator. Omit staffing and procedural boilerplate.
+- Index only changed files. Exclude generated builds, QA artifacts, logs, caches, dependencies and temporary files. Retrieve targeted passages.
+
+Accept scoped QA signoff without a second verification. Preserve all required gates and authorizations.
 
 Keep the optional optimization-coordinator dormant until the project owner
 explicitly activates it. Never launch it during setup or resume. Once activated,
@@ -149,7 +165,7 @@ it can coordinate all departments directly within the approved scope and budget.
 On handoff or resume, trust recorded QA results for the same target, inputs,
 environment and coverage. Skip repeat verification of confirmed results.
 Check only missing or conflicting evidence and areas affected by relevant changes.
-Preserve mandatory fresh checks, reviews and release gates.
+Preserve mandatory fresh checks, reviews and release gates. Hold unmet gates without repeating verified coverage.
 
 SliceHelm GraphRAG guide:
 https://github.com/CoreyRo/SliceHelm/blob/main/04-GraphRAG-and-MCP.md

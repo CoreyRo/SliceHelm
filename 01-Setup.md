@@ -18,7 +18,7 @@ Required for this workflow are written scope, observable acceptance, an accounta
 
 For a new project, create the smallest runnable project using its stack's documented setup. Record its entry point and an initial check with an observable result. For an existing project, read its instructions first. Locate its source, tests, build procedure, and current delivery process. Record the current revision or snapshot, pre-existing changes, and known check failures. Preserve existing work and update the template to fit the repository.
 
-Run the project's documented install, launch, focused test, regression, and build procedures where available. Record commands and outcomes in [test and delivery evidence](Templates/Evidence.md). Mark missing procedures and skipped checks explicitly. Reuse the same commands when validating your first change.
+Have the technical owner run the project's documented focused baseline procedures where available. Record regression and build commands for slice and milestone completion respectively. PM never tests. Record commands and outcomes in [test and delivery evidence](Templates/Evidence.md). Mark missing procedures and skipped checks explicitly. Reuse the same commands when validating your first change.
 
 ## Choose a local setup
 
@@ -44,8 +44,8 @@ Fill in these placeholders with verified project commands. Text in angle bracket
 <install command>
 <local launch command>
 <focused check command>
-<full regression command>
-<build command>
+<full regression command after slice completion>
+<build command at milestone completion only>
 ```
 
 Begin with [one requested vertical slice](02-Delivery.md).
