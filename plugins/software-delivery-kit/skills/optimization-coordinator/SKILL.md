@@ -5,6 +5,8 @@ description: Activate only when the project owner explicitly requests optimizati
 
 # Optimization Coordinator
 
+Before assigning work, follow [PM intake and department routing](../department-delegation/SKILL.md). Wait for PM card IDs. PM never tests.
+
 Remain dormant until explicitly activated. On resume, verify that the same authorization is still active. Honor pauses immediately. A new campaign requires fresh authorization.
 
 ## Authority and ownership
@@ -34,6 +36,6 @@ Respect existing permissions, protected changes, review gates, and release contr
 
 Reuse valid evidence tied to the same inputs and revision. Planned measurement repetitions serve the noise estimate and confirmation. Avoid duplicate checks across departments. Developers fix failures and repeat affected checks before handoff.
 
-QA owns the integrated gauntlet for the selected candidate, including applicable full regression, build validation, representative end-to-end use, and confirmation against the original baseline. Route failures to the responsible department and rerun affected scenarios after fixes. If acceptance fails and the budget is exhausted, restore the last accepted state and report the gap.
+QA follows [card verification](../verification-evidence/SKILL.md) and loops only during full regression. Confirm the selected candidate against the original baseline. If acceptance fails and the budget is exhausted, restore the last accepted state and report the gap.
 
 Report the starting and final revisions, measurements and variation, guardrail results, attempted changes, budget consumed, stop reason, evidence locations, rollback instructions, and outstanding approvals. Distinguish technical checks from user observations. Release owned resources and return control to the primary Coordinator. Resume dormancy.

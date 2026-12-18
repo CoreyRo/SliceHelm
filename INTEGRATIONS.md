@@ -24,7 +24,7 @@ The credential variables supply request headers only. Keep tokens out of command
 
 ## Cache and recovery
 
-- The first sync and any sync at least 24 hours after the last full pull refresh the entire scope. Add `--full` for an immediate reconciliation of removed, archived, or moved records. Use a credential with complete read visibility into the approved scope. A full refresh reflects the records visible to that credential.
+- Read the complete approved scope at intake, scope changes and closure. The first sync is full. Use `--full` at subsequent boundaries to reconcile removed, archived or moved records. Between boundaries request deltas and follow only affected dependencies. Cache age alone never forces a full refresh. Use a credential with complete read visibility into the approved scope. A full refresh reflects the records visible to that credential.
 - Other refreshes query records updated since the previous successful sync started, with a two-minute overlap. The scope's prior records, local cards, and snapshots of other scopes survive. Each scoped import commits only after all pages succeed. If a page fails or a competing sync saves first, retry after checking the error. Any existing snapshot remains readable.
 - `integrations status` works offline and shows the last successful sync and full-refresh times. It marks a scope stale after one hour. This age describes when the cache was fetched. Confirm current details in the tracker before starting work.
 - Imported rows use stable provider-prefixed local IDs and carry the provider issue number or Linear issue key and URL. They are cached copies. Keep local delivery decisions on local cards because refreshes can overwrite edits to imported rows.
@@ -42,7 +42,7 @@ python -B kit.py handoff preview EXPORT-01 --root PROJECT --target local --targe
 python -B kit.py handoff reconcile EXPORT-01 --root PROJECT --target local --target-id review-summary --mode review --evidence EVIDENCE_ID --readback reports/readback.json
 ```
 
-Repeat `--evidence` for distinct records. Modes are `progress`, `review`, `completion`, and `release`. Completion and release require fresh integrated or final evidence on the scope card. Pass `--require-integrated` to require it for progress or review. Disabled targets return `disabled`.
+Repeat `--evidence` for distinct records. Modes are `progress`, `review`, `completion`, and `release`. Completion and release require verified integrated or final evidence on the scope card. For non-release handoffs across unrelated commits supply matching current `--setting KEY=VALUE` values for reused records. Release still requires the exact head. Pass `--require-integrated` to require it for progress or review. Disabled targets return `disabled`.
 
 For reconciliation, look up the preview ID in the approved destination and save the current readback as project-relative JSON. Use JSON `null` only after confirming no matching record exists. For one matching record, use `{"id":"PREVIEW_ID","payloadHash":"STORED_HASH","recordId":"DESTINATION_RECORD_ID"}` with the ID and payload hash stored on that record. If several records match or the lookup is inconclusive, resolve the conflict before running reconciliation. The command returns `create` for confirmed absence, `skip` for the same payload hash, or `update` with the existing record ID when the hash differs. A different identity is rejected.
 

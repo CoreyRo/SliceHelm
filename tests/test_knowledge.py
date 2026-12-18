@@ -28,6 +28,44 @@ class KnowledgeTests(unittest.TestCase):
         path.write_text(content, encoding="utf-8")
         return path
 
+    def test_generated_folders_are_outside_both_corpora(self):
+        for folder in ("QA", "qa-results", "QA-Reports", "QA-artifacts", "TestResults",
+                       "test-results", "coverage", "Build", "BUILDS", "build-output",
+                       "dist", "bin", "obj", "logs", "tmp", "CACHE", "temp", "vendor",
+                       "deps", "dependencies", "node_modules", "qa-output", "artifacts"):
+            path = f"nested/{folder}/report.md"
+            self.write(path, "generated")
+            for prepare in (knowledge.build_index, knowledge.graph_prepare):
+                with self.subTest(path=path, prepare=prepare.__name__):
+                    with self.assertRaisesRegex(ValueError, "supported source scope"):
+                        prepare(self.root, [path])
+        self.write("docs/qa-guide/build.md", "authored")
+        knowledge.build_index(self.root, ["docs/qa-guide/build.md"])
+        self.assertEqual("docs/qa-guide/build.md", knowledge.search(self.root, "authored")[0]["path"])
+
+    def test_older_qa_cache_cannot_supply_results(self):
+        self.write("QA/report.md", "obsolete")
+        with patch.object(knowledge, "BLOCKED", knowledge.BLOCKED - {"qa"}):
+            knowledge.build_index(self.root, ["QA/report.md"])
+        self.assertEqual([], knowledge.search(self.root, "obsolete"))
+        self.assertEqual(["QA/report.md"], knowledge.index_status(self.root)["stale"])
+
+    def test_only_changed_files_and_matching_passages_are_read(self):
+        paths = ["notes.md", "orders.md"]
+        knowledge.build_index(self.root, paths)
+        self.write("notes.md", "updated")
+        with patch.object(knowledge, "source", wraps=knowledge.source) as read:
+            self.assertEqual(1, knowledge.build_index(self.root, paths)["reused"])
+            read.assert_called_once_with(self.root, "notes.md")
+            read.reset_mock()
+            self.assertEqual(1, len(knowledge.search(self.root, "filtered")))
+            read.assert_called_once_with(self.root, "orders.md")
+        self.assertEqual(0, knowledge.build_index(self.root, paths, refresh=True)["reused"])
+        for name in ("trace.log.txt", "draft.tmp.md", "~draft.md"):
+            self.write(name, "temporary")
+            with self.assertRaises(ValueError):
+                knowledge.build_index(self.root, [name])
+
     def test_literal_search_and_incremental_index(self):
         first = knowledge.build_index(self.root, ["orders.md", "notes.md"])
         self.assertEqual({"indexed": 2, "reused": 0, "removed": 0}, first)

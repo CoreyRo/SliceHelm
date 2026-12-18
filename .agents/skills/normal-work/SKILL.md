@@ -5,6 +5,10 @@ description: Run routine software assignments with small context, direct executi
 
 # Normal Work
 
+Reuse workers where practical. Give only role-specific instructions, excerpts and acceptance criteria initially. Retrieve more on demand without inheriting whole conversations. After assignment send only changed requirements, dependencies, blockers and decisions. Never resend unchanged context or a whole packet. Use completion events without polling, staffing summaries or procedural boilerplate.
+
+Before assigning work, follow [PM intake and department routing](../department-delegation/SKILL.md). Wait for PM card IDs. PM never tests.
+
 Use for everyday requests, routine fixes, and scoped delivery. Start with the requested result, the closest governing instructions, and the relevant source or card in the selected tracker. Give workers any saved integration choices that affect their checks or handoff.
 
 1. Take the most direct route. Handle dependent steps in order and divide work only when independent outputs clearly reduce elapsed time or risk.

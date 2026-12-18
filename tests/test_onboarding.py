@@ -41,7 +41,17 @@ class OnboardingTests(unittest.TestCase):
                 self.assertIn("Use --qa-merge on only with GitHub on and an explicit Yes from the owner.", policy)
                 self.assertIn("Missing qa_merge means off.", policy)
                 self.assertIn("Never auto-merge without both github and qa_merge on.", policy)
-                self.assertIn("Developers record focused checks before handoff", policy)
+                for rule in ("wait for card IDs before assigning work", "PM never tests",
+                             "Developers record focused checks before handoff only to QA",
+                             "QA immediately sends PM", "Pass or Fail with evidence",
+                             "QA sends nothing to the Coordinator", "never repeats verified tests",
+                             "QA loops only during full regression after slice completion",
+                             "Verify builds only at milestone completion", "only changed requirements",
+                             "complete scoped board", "role-specific instructions",
+                             "across unrelated commits", "Index only changed files",
+                             "only verified statuses"):
+                    self.assertIn(rule, policy)
+                self.assertNotIn("QA sends Main and DevOps", policy)
                 self.assertIn("QA trusts matching developer results", policy)
                 self.assertIn("Accept scoped QA signoff without a second verification", policy)
                 self.assertIn("optimization-coordinator dormant until the project owner explicitly activates it", policy)

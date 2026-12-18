@@ -195,7 +195,7 @@ class IntegrationTests(unittest.TestCase):
         self.assertNotIn(GITHUB_TOKEN, str(failure.exception))
         self.assertEqual(read_state(self.root)["issues"], [LOCAL_CARD])
 
-    def test_cache_age_and_automatic_full_refresh(self):
+    def test_cache_age_does_not_trigger_a_full_scan(self):
         now = datetime(2026, 1, 1, tzinfo=timezone.utc)
         self.request.side_effect = [([], {}), ([], {})]
         with patch.object(integrations, "_now", return_value=now):
@@ -203,7 +203,7 @@ class IntegrationTests(unittest.TestCase):
             self.assertFalse(integrations.status(self.root)["scopes"][0]["stale"])
         with patch.object(integrations, "_now", return_value=now + timedelta(hours=25)):
             self.assertTrue(integrations.status(self.root)["scopes"][0]["stale"])
-            self.assertEqual(self.sync()["mode"], "full")
+            self.assertEqual(self.sync()["mode"], "incremental")
             self.assertFalse(integrations.status(self.root)["scopes"][0]["stale"])
 
 

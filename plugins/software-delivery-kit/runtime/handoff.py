@@ -5,7 +5,7 @@ import hashlib
 import json
 import re
 
-from evidence import changed_fields, project_path, revision, snapshot
+from evidence import changed_fields, project_path, revision, settings, snapshot
 from preferences import checked_path, read_preferences
 from storage import read_state
 
@@ -39,7 +39,7 @@ def target_enabled(root, target):
     return selections["tracker"] == target
 
 
-def evidence_payload(state, root, scope, evidence_ids, head):
+def evidence_payload(state, root, scope, evidence_ids, head, mode, current_settings):
     if len(set(evidence_ids)) != len(evidence_ids):
         raise ValueError("Evidence IDs must be distinct.")
     issues = {row["id"]: row for row in state["issues"]}
@@ -55,7 +55,10 @@ def evidence_payload(state, root, scope, evidence_ids, head):
         if card not in issues or (scope != card and scope != parent) or parent != row["parentCard"]:
             raise ValueError(f"Evidence {evidence_id} is outside the current scope.")
         if row["revision"] != head:
-            raise ValueError(f"Evidence {evidence_id} has a stale Git HEAD. Run a fresh check.")
+            if mode == "release" or not row.get("environment"):
+                raise ValueError(f"Evidence {evidence_id} has a stale Git HEAD for this gate.")
+        if (current_settings or row["revision"] != head) and current_settings != row["settings"]:
+            raise ValueError(f"Confirm matching --setting values for evidence {evidence_id}.")
         actual = snapshot(root, row["format"], row["report"]["path"],
                           [item["path"] for item in row["artifacts"]],
                           [item["path"] for item in row["inputs"]])
@@ -63,7 +66,7 @@ def evidence_payload(state, root, scope, evidence_ids, head):
         if changed:
             raise ValueError(f"Evidence {evidence_id} changed: {', '.join(changed)}")
         result.append({key: row[key] for key in
-                       ("id", "card", "kind", "report", "summary", "artifacts", "inputs", "settings")})
+                       ("id", "card", "kind", "revision", "report", "summary", "artifacts", "inputs", "settings")})
     return result
 
 
@@ -88,6 +91,7 @@ def reconcile(identity, payload_hash, existing):
 def external_record(row):
     return {
         "id": row["id"], "card": row["card"], "kind": row["kind"], "summary": row["summary"],
+        "revision": row["revision"],
         "report": {"sha256": row["report"]["sha256"]},
         "artifacts": [{"sha256": artifact["sha256"]} for artifact in row["artifacts"]],
         "inputs": [{"sha256": item["sha256"], "files": item["files"]} for item in row["inputs"]],
@@ -102,6 +106,7 @@ def run(root, args):
     parser.add_argument("--target-id", required=True, help="stable destination reference")
     parser.add_argument("--mode", choices=("progress", "review", "completion", "release"), required=True)
     parser.add_argument("--evidence", action="append", required=True)
+    parser.add_argument("--setting", action="append", default=[], help="current KEY=VALUE for reused evidence")
     parser.add_argument("--require-integrated", action="store_true")
     parser.add_argument("--readback", help="project-relative target lookup JSON")
     options = parser.parse_args(args)
@@ -117,7 +122,8 @@ def run(root, args):
         return 0
     head = revision(root)
     state = read_state(root)
-    records = evidence_payload(state, root, options.scope, options.evidence, head)
+    records = evidence_payload(state, root, options.scope, options.evidence, head,
+                               options.mode, settings(options.setting))
     integrated_required = options.require_integrated or options.mode in {"completion", "release"}
     if integrated_required and not any(
         row["kind"] in {"integrated", "final"} and row["card"] == options.scope for row in records

@@ -94,7 +94,13 @@ class EfficiencyTests(unittest.TestCase):
         self.handoff(receipt, error="inputs")
         self.write("input", "first")
         self.git("commit", "--allow-empty", "-qm", "new head")
-        self.handoff(receipt, error="stale Git HEAD")
+        self.handoff(receipt, error="--setting")
+        self.handoff(receipt, mode="release", error="stale Git HEAD")
+        args = ("handoff", "preview", "EXPORT-01", "--target", "local", "--target-id", "destination",
+                "--mode", "completion", "--evidence", receipt, "--setting")
+        self.command(*args, "platform=other", error="--setting")
+        preview = self.command(*args, "platform=generic")
+        self.assertNotEqual(preview["payload"]["revision"], preview["payload"]["evidence"][0]["revision"])
 
     def test_preferences_disable_before_reading_evidence(self):
         self.assertEqual(self.handoff("unknown", target="github")["action"], "disabled")
@@ -114,6 +120,7 @@ class EfficiencyTests(unittest.TestCase):
             self.write(".delivery-kit/preferences.json", json.dumps(preferences))
             preview = self.handoff(receipt, target=target)
             record = preview["payload"]["evidence"][0]
+            self.assertEqual(record["revision"], preview["payload"]["revision"])
             self.assertEqual(set(record["report"]), {"sha256"})
             self.assertEqual(set(record["inputs"][0]), {"sha256", "files"})
             self.assertEqual(set(record["artifacts"][0]), {"sha256"})

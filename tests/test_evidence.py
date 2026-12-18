@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins/software-delivery-kit/runtime"))
@@ -147,7 +148,7 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "report"):
             self.reuse(event)
 
-    def test_mandatory_evidence_reuse_requires_same_head_and_matching_snapshot(self):
+    def test_all_kinds_reuse_matching_fingerprints_across_commits(self):
         events = [self.record(kind) for kind in ("integrated", "final", "uat", "playtest")]
         before = read_state(self.root)
         for event in events:
@@ -166,8 +167,10 @@ class EvidenceTests(unittest.TestCase):
         for event in events:
             with self.subTest(kind=event["kind"]):
                 self.assertFalse(self.invoke("verify", event["id"])["headMatches"])
-                with self.assertRaisesRegex(ValueError, "Git HEAD"):
-                    self.reuse(event)
+                self.assertFalse(self.reuse(event)["headMatches"])
+                with patch.object(evidence, "environment_digest", return_value="other"):
+                    with self.assertRaisesRegex(ValueError, "environment"):
+                        self.reuse(event)
 
     def test_paths_cannot_escape_root_or_read_state(self):
         for path in ("../other", ".delivery-kit/state.json", ".git/config"):

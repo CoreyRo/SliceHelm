@@ -3,6 +3,7 @@
 ## Parent entry
 
 - **Key and outcome** · [Stable key and user-visible outcome]
+- **Existing epic and milestone** · [Link each only when known. Verify builds only at milestone completion.]
 - **Authorization** · [Owner decision or reference]
 - **Accountable lead** · [Role]
 - **Integrated acceptance** · [Starting state, normal user actions, expected result]
@@ -19,4 +20,5 @@ Copy this section for each testable scenario.
 - **Owner and write scope** · [One owner and owned paths or interfaces]
 - **Dependencies** · [Blocking card links, if any]
 - **Focused evidence** · [Acceptance observation and code quality review]
+- **Delta since assignment** · [Changed requirements, dependencies, blockers or decisions only]
 - **State** · [Status, remaining work, or blocker]

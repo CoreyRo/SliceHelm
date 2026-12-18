@@ -16,7 +16,6 @@ from storage import initialized, locked_state, read_state
 LINEAR_URL = "https://api.linear.app/graphql"
 GITHUB_URL = "https://api.github.com"
 CREDENTIALS = {"github": "GITHUB_TOKEN", "linear": "LINEAR_API_KEY"}
-FULL_INTERVAL = timedelta(days=1)
 STALE_INTERVAL = timedelta(hours=1)
 OVERLAP = timedelta(minutes=2)
 MAX_RESPONSE = 4 * 1024 * 1024
@@ -216,7 +215,7 @@ def sync(root, provider, scope, *, allow_network=False, full=False):
     source = f"{provider}/{scope}"
     before = _cache(read_state(root)).get(source)
     started = _now()
-    full = full or not before or started - _time(before["fullAt"]) >= FULL_INTERVAL
+    full = full or not before
     since = None if full else _stamp(_time(before["startedAt"]) - OVERLAP)
     fetch = _github if provider == "github" else _linear
     incoming = {}
