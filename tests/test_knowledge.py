@@ -211,6 +211,75 @@ class KnowledgeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "input scope changed"):
             knowledge.graph_invoke(self.root, "graphrag", "index")
 
+    def test_diagnosis_and_live_fallback_for_reviewed_candidates(self):
+        self.write("docs/token-guide.md", "Authored discussion of authentication.")
+        self.write("credentials/key.md", "never expose this secret")
+        self.write("docs/workflow.md", "Choose status filtering before CSV export.")
+        knowledge.build_index(self.root, ["orders.md", "notes.md"])
+        self.write("orders.md", "# Orders\nChoose the new status filter.")
+        paths = ["orders.md", "notes.md", "docs/workflow.md",
+                 "docs/token-guide.md", "credentials/key.md", "../key.md"]
+        result = knowledge.diagnose(self.root, paths)
+        self.assertEqual({"state": "stale", "indexed": 2, "stale": 1}, result["local"])
+        self.assertEqual(["stale", "current", "outside-index", "sensitive-name",
+                          "reserved-path-component", "unreadable-or-unsafe"],
+                         [item["state"] for item in result["candidates"]])
+        encoded = json.dumps(result)
+        for private in paths + ["never expose", "authentication"]:
+            self.assertNotIn(private, encoded)
+        approved = paths[:3]
+        self.assertEqual([], knowledge.search(self.root, "new status filter"))
+        [live] = knowledge.direct_search(self.root, approved, "new status filter")
+        self.assertEqual(("orders.md", "Orders", 2),
+                         (live["path"], live["heading"], live["line"]))
+        with self.assertRaises(ValueError):
+            knowledge.direct_search(self.root, paths, "token")
+        knowledge.build_index(self.root, approved)
+        self.assertEqual([live], knowledge.search(self.root, "new status filter"))
+        self.assertEqual("notes.md", knowledge.search(self.root, "[CSV]")[0]["path"])
+        self.assertEqual([], knowledge.search(self.root, "never expose"))
+
+    def test_interrupted_local_rebuild_preserves_previous_cache(self):
+        knowledge.build_index(self.root, ["orders.md", "notes.md"])
+        cache = self.root / ".delivery-kit/knowledge.json"
+        original = cache.read_bytes()
+        with patch.object(knowledge.os, "replace", side_effect=OSError("interrupted")):
+            with self.assertRaises(OSError):
+                knowledge.build_index(self.root, ["notes.md"])
+        self.assertEqual(original, cache.read_bytes())
+        cache.write_text('{"truncated":', encoding="utf-8")
+        self.assertEqual("unreadable-or-incompatible", knowledge.diagnose(self.root, [])["local"]["state"])
+        knowledge.build_index(self.root, ["orders.md", "notes.md"], refresh=True)
+        self.assertEqual("ready", knowledge.diagnose(self.root, [])["local"]["state"])
+        self.assertEqual("orders.md", knowledge.search(self.root, "filtered orders")[0]["path"])
+
+    def test_graph_diagnostics_distinguish_interruption_and_stale_artifacts(self):
+        prefix = ".delivery-kit/graph/"
+        executable = self.write("graphrag.exe", "")
+        knowledge.graph_prepare(self.root, ["orders.md", "notes.md"])
+        self.assertEqual("configuration-unreadable-or-missing",
+                         knowledge.diagnose(self.root, [])["graph"])
+        self.write(prefix + "settings.yaml", "embedding: existing model")
+        with patch.object(knowledge.subprocess, "run") as proc:
+            self.assertEqual("index-missing-or-interrupted", knowledge.diagnose(self.root, [])["graph"])
+            proc.assert_not_called()
+            proc.side_effect = OSError("interrupted")
+            with self.assertRaises(OSError):
+                knowledge.graph_invoke(self.root, executable, "index")
+            self.assertEqual("index-missing-or-interrupted", knowledge.diagnose(self.root, [])["graph"])
+            proc.side_effect = lambda *args, **kwargs: self.write(
+                prefix + "output/embeddings.parquet", "synthetic embedding"
+            )
+            knowledge.graph_invoke(self.root, executable, "index")
+            self.assertEqual("receipt-current", knowledge.diagnose(self.root, [])["graph"])
+            self.write(prefix + "output/embeddings.parquet", "stale embedding")
+            self.assertEqual("index-output-stale", knowledge.diagnose(self.root, [])["graph"])
+            self.write(prefix + "settings.yaml", "embedding: changed model")
+            self.assertEqual("index-configuration-stale", knowledge.diagnose(self.root, [])["graph"])
+            self.write("notes.md", "changed input")
+            self.assertEqual("source-scope-stale-or-incompatible", knowledge.diagnose(self.root, [])["graph"])
+            self.assertEqual(2, proc.call_count)
+
 
 if __name__ == "__main__":
     unittest.main()

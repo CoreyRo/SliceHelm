@@ -56,7 +56,10 @@ class KitTests(unittest.TestCase):
         results = {row["id"]: row["result"] for row in map(json.loads, bound.stdout.splitlines())}
         self.assertEqual(results[1]["protocolVersion"], "2025-06-18")
         self.assertEqual(results[1]["serverInfo"]["name"], "slicehelm")
-        self.assertEqual({tool["name"] for tool in results[2]["tools"]}, {"search", "packet", "status"})
+        self.assertEqual({tool["name"] for tool in results[2]["tools"]}, {
+            "search", "packet", "status", "get_context", "get_rules", "get_skill", "search_knowledge",
+            "get_dependencies", "get_changes_since", "get_evidence", "get_index_health",
+        })
         self.assertEqual(json.loads(results[3]["content"][0]["text"])["slice"]["id"], "EXPORT-01")
         self.assertEqual(json.loads(results[4]["content"][0]["text"])[0]["path"], "README.md")
         self.assertTrue(results[5]["isError"])
@@ -65,5 +68,5 @@ class KitTests(unittest.TestCase):
         self.assertEqual(bound_by_env.stdout, bound.stdout)
         unbound = self.invoke("mcp", input_text=frames, cwd=plugin)
         results = {row["id"]: row["result"] for row in map(json.loads, unbound.stdout.splitlines())}
-        self.assertEqual(len(results[2]["tools"]), 3)
+        self.assertEqual(len(results[2]["tools"]), 11)
         self.assertTrue(all(results[request]["isError"] for request in (3, 4, 6)))

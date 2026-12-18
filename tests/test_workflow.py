@@ -28,7 +28,7 @@ class WorkflowTests(unittest.TestCase):
         return self.run_command("card", "add", card, "--title", card, "--acceptance", "Check", *args)
 
     def test_slice_start_only_changes_exact_parent(self):
-        self.add("EXPORT-01")
+        self.add("EXPORT-01", "--milestone", "Reporting")
         self.add("ACCESS-01")
         self.add("EXPORT-01.1", "--parent", "EXPORT-01", "--blocked-by", "ACCESS-01")
         self.add("EXPORT-01.2", "--parent", "EXPORT-01", "--blocked-by", "EXPORT-01.1")
@@ -44,7 +44,7 @@ class WorkflowTests(unittest.TestCase):
             self.run_command("card", "status", "EXPORT-01", "done")
 
     def test_claim_overlap_and_reuse(self):
-        self.add("EXPORT-01")
+        self.add("EXPORT-01", "--milestone", "Reporting")
         claim = ("--card", "EXPORT-01", "--summary", "writing")
         self.run_command("worker", "claim", "one", *claim, "--file", "src", "--resource", "build")
         for field, value in (("--file", "src/export.py"), ("--resource", "BUILD"), ("--file", "../outside")):

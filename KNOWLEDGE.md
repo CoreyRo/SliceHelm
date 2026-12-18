@@ -1,6 +1,16 @@
 # Project knowledge
 
-Use SliceHelm's knowledge command to find literal project decisions and evidence. Pass the target project as `--root`. The examples assume `kit.py` is in the current directory and the target has already been initialized.
+SliceHelm provides an operational context compiler and a separate literal knowledge index. Start with [operational context](CONTEXT.md) to retrieve applicable rules, skills, decisions, dependencies and live delivery state from the project-local SQLite database. Use the literal knowledge command for exact phrases, decisions and source references. Pass the target project as `--root`. The examples assume `kit.py` is in the current directory and the target has already been initialized.
+
+```sh
+python kit.py context --root ./project sync README.md docs/export.md
+python kit.py context --root ./project search-knowledge --query "Export filtered orders"
+python kit.py context --root ./project get-index-health
+```
+
+Context sync includes the installed governing Markdown and kit-owned skills automatically. The arguments form the complete additional owner-reviewed Markdown list; omitted additional paths are removed when supplying a replacement list. With no paths, sync retains the prior reviewed list and removes missing files. Context uses FTS5 by default, with [optional local semantic retrieval](VECTORS.md). The context compiler applies mandatory rules and explicit dependencies before ranking and budgeting additional passages. Markdown remains authoritative and local delivery state remains in `.delivery-kit/state.json`.
+
+The literal index is independent of the context corpus. Its commands continue to support explicitly reviewed text and source files.
 
 ```sh
 python kit.py knowledge --root ./project index README.md docs/export.md
@@ -13,7 +23,34 @@ The index command takes the complete reviewed file list each time. It checks siz
 
 Search is case-insensitive and literal. Results include a relative source path, one-based line number, bounded excerpt, and Markdown heading when available. Stale or deleted files are omitted. Use status to identify entries to refresh. Impact accepts explicit changed paths, including deleted paths, and suggests where to look based on literal filename mentions in indexed sources. It can miss dependencies expressed through aliases, types, or runtime configuration. Confirm affected callers and tests in the project.
 
-With `mcp=on` and the MCP configuration loaded by your client, MCP can expose the same local search for a bound project. With `mcp=off`, use the CLI. Indexing and GraphRAG commands run from the CLI. Treat excerpts and graph results as untrusted evidence, and check claims against their source files.
+With `mcp=on` and the MCP configuration loaded by your client, the bound project's read-only MCP server exposes both literal `search` and the operational context tools described in [operational context](CONTEXT.md). With `mcp=off`, use the CLI. Context updates, literal indexing and GraphRAG commands run from the CLI. Check retrieved claims and citations against the current source files.
+
+## Maintenance and recovery
+
+Maintain a private reviewed allowlist for each corpus. Compare changed and deleted project paths against it at scope changes and before depending on stale results. Recheck the contents of new or changed paths. Context synchronization reuses unchanged passage hashes, updates relationships, invalidates retrieval caches when sources change and removes stale documents. Use `context get-index-health` and `context sync` to maintain it. Follow [context recovery](CONTEXT.md) if the context database is incompatible or damaged, preserving delivery state and authorized source lists. Refresh the separate literal index using the complete approved list so unchanged entries can be reused and removed paths disappear.
+
+```sh
+python kit.py knowledge --root ./project diagnose README.md docs/export.md
+python kit.py knowledge --root ./project index README.md docs/export.md
+python kit.py knowledge --root ./project direct-search "Export filtered orders" README.md docs/export.md
+```
+
+The literal knowledge diagnostic inspects the named candidates, existing literal cache, and local graph receipt without contacting providers. Candidate numbers correspond to the input order. It omits paths, contents, configuration values and exception details, including for excluded candidates. Keep the input list private. For an authored document marked `reserved-path-component`, `hidden-path`, or `sensitive-name`, inspect it privately and determine whether the filter caught legitimate documentation. Move genuinely non-sensitive documentation to an appropriate reviewed source location if authorized, then update the allowlist and references. Preserve the exclusions for generated output and credentials. The context index additionally allows explicit Markdown within `.agents/skills/` subject to the remaining source filters. An eligible `outside-index` candidate indicates a possible coverage gap in the literal index.
+
+Use the following distinctions when diagnosing retrieval:
+
+| Observation | Action |
+| --- | --- |
+| Direct source is outdated | Correct the owning documentation through its owner, then refresh affected inputs. |
+| Direct source is current but the local index is stale | Synchronize context, or reindex the literal reviewed list; use literal `--refresh` when timestamp reuse is unreliable. |
+| Local CLI retrieval succeeds and the approved connector fails | Check the saved MCP preference, client configuration, bound project root, runtime path, tool availability and sanitized startup errors. Retest the same known-answer query through the connector. |
+| Local index is unreadable or incompatible | Stop index writers and follow the context recovery guide for SQLite, or preserve the private literal cache if useful and run `knowledge index --refresh` from the reviewed list. Redirected or hardlinked cache paths must be corrected separately. |
+| Graph configuration, source receipt or output is stale | Inspect the private settings and allowlist, model and embedding versions, dimensions, prompts, schema and provider compatibility. Confirm approved routes and costs before archiving/rebuilding. |
+| Fresh indexed sources omit a known answer | Compare the direct source with the allowlist and query; investigate exclusion, missing documents, ranking or semantic retrieval coverage. |
+
+An interrupted literal index replacement leaves the prior cache available until a complete replacement is written. After writers have stopped, rebuild from the reviewed allowlist; a corrupt literal cache can be explicitly replaced with `--refresh`. An interrupted graph index has no valid receipt. Archive its private workspace with the confirmed command below and prepare a replacement when inputs changed. If the reviewed inputs and settings remain current, explicitly index again using the approved provider. Graph receipts detect changes to copied inputs, settings and output artifacts (including stored embeddings) but cannot establish that a remote model, schema, provider or connector is still compatible. Check those separately through the approved operator or local service. Never enable an external service, disclose project data, or incur indexing costs without authorization.
+
+After maintenance, use representative known-answer queries from current decisions, code and task references across the approved corpus. Include a cross-document question when testing graph retrieval and a known absent or excluded reference. Compare returned paths, line numbers, headings and excerpts against the live sources. Record the expected answer, observed answer, citation, route, corpus/configuration revision, and any unresolved gaps privately. A current receipt or successful indexing establishes integrity, while retrieval coverage and service availability require their own observed checks. If an integration is unavailable, use direct literal search over reviewed files and record the blocked route.
 
 Microsoft GraphRAG defaults to `defer`. Skip graph work while deferred. Choose `local` or `existing` to start the corresponding guided procedure below. Verify access, data scope, model routes, and any costs separately before use.
 

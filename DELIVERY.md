@@ -83,3 +83,33 @@ Deduplicate proposed work against existing backlog and preserve only delta chang
 | KIT-05.7 | **Implemented locally.** Install and upgrade inheritance. Fresh installations and upgrades receive the incremental workflow and preserve applicable local state. |
 
 Local implementation evidence on `codex/pm-qa-routing`, based on `2b81edb`: `python -B -m unittest discover -s tests -v` — 89 passed, 11 skipped; skipped-only retry — 5 additional pass; six Windows symlink skips. Fresh-install and upgrade comparison found 47 managed files identical, state preserved, and zero repeat changes. Package parity, skill frontmatter, relative links and whitespace checks passed. No live external routing, independent QA signoff or release is claimed.
+
+# KIT-06 — OpenAI Plugin Directory readiness
+
+The SliceHelm Linear project owns the launch backlog under COR-135 (COR-136 through COR-151). The first decision is the distribution route. Submission and publication require separate owner approval.
+
+# KIT-07 — Workflow intelligence and operational context
+
+Milestone **Workflow Intelligence** · Local implementation and verification · Independent merge review and release remain separate.
+
+| Slice | Children | Outcome and acceptance | Owner |
+| --- | --- | --- | --- |
+| KIT-07A | KIT-07A.1, KIT-07A.2 | Reconcile incoming feedback and resume the right work after interruption without losing other assignments or lifting holds. | Workflow |
+| KIT-07B | KIT-07B.1, KIT-07B.2 | Reuse valid verification and recover approved search results with trustworthy citations. | QA and knowledge |
+| KIT-07C | KIT-07C.1, KIT-07C.2, KIT-07C.3 | Install and update the same procedures while preserving project preferences and overrides. | Installation |
+| KIT-07D | KIT-07D.1, KIT-07D.2, KIT-07D.3, KIT-07D.4, KIT-07D.5 | Compile role context from local Markdown with all mandatory coverage and opt-in semantic ranking. | Runtime |
+
+| Card | Parent | Milestone | Verified behavior |
+| --- | --- | --- | --- |
+| KIT-07A.1 | KIT-07A | Workflow Intelligence | Feedback corrections, overlap and tracker reconciliation preserve distinct requirements. |
+| KIT-07A.2 | KIT-07A | Workflow Intelligence | Checkpoints retain holds and unrelated active work. Process shutdown is a guided procedure. |
+| KIT-07B.1 | KIT-07B | Workflow Intelligence | Acceptance and input changes invalidate affected results. Activity rotation preserves evidence. |
+| KIT-07B.2 | KIT-07B | Workflow Intelligence | Known-answer, stale source and interrupted index scenarios pass using local fixtures. |
+| KIT-07C.1 | KIT-07C | Workflow Intelligence | Canonical rules, skills, templates and package references pass the consistency audit. |
+| KIT-07C.2 | KIT-07C | Workflow Intelligence | Clean setup matches the upgraded managed files. Board, state, preferences and owner overrides survive. |
+| KIT-07C.3 | KIT-07C | Workflow Intelligence | Installed CLI and stdio MCP enforce mandatory routing and cache invalidation. |
+| KIT-07D.1 | KIT-07D | Workflow Intelligence | FTS5 indexes changed passages and prunes removed sources. |
+| KIT-07D.2 | KIT-07D | Workflow Intelligence | Mandatory routes, dependency closure and precedence survive low budgets. |
+| KIT-07D.3 | KIT-07D | Workflow Intelligence | Optional ONNX CPU embeddings are reused by content hash. |
+| KIT-07D.4 | KIT-07D | Workflow Intelligence | Scoped context and read-only MCP tools use live checkpoint and evidence references. |
+| KIT-07D.5 | KIT-07D | Workflow Intelligence | [Retrieval benchmark](CONTEXT.md#measurements-from-the-workflow-upgrade) and migration checks compare matching tasks and sources. |

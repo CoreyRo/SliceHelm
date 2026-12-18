@@ -23,6 +23,8 @@ TAP_TOTALS = {"tests", "suites", "pass", "fail", "cancelled", "skipped", "todo"}
 # LF and CRLF fingerprints for the report-compatible verifiers.
 # Recheck compatibility when changing validation or the evidence format.
 COMPATIBLE_VERIFIERS = {
+    "7601ce91bc8a9cfd8483c9c3667ac9cb163002ddd394b469464f4faa99d1a76f",
+    "7f6da1958c61c6efb71b5b8e51b062f148ad01637e8b8658095afa4dd533dea7",
     "04c52e82ed2a16e7d6bc3957d6014a9f5b1deed919603c4070c1c3d4343b7721",
     "04da821950dda404c0e4ec8ef018f42c67b55508cacef67a092b775c11d52a41",
 
@@ -274,6 +276,10 @@ def settings(values):
     return result
 
 
+def changed_settings(recorded, current):
+    return sorted(key for key in recorded.keys() | current.keys() if recorded.get(key) != current.get(key))
+
+
 def environment_digest():
     facts = [platform.system(), platform.release(), platform.machine(), platform.python_version()]
     return hashlib.sha256(json.dumps(facts).encode("utf-8")).hexdigest()
@@ -301,6 +307,36 @@ def changed_fields(record, actual):
     return changed
 
 
+def acceptance_identity(card):
+    """Track the current card acceptance without copying its potentially private text."""
+    acceptance = card.get("acceptance")
+    if acceptance is None:
+        return None
+    encoded = json.dumps(acceptance, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def check_acceptance(record, card):
+    if card is None:
+        raise ValueError("Evidence card no longer exists.")
+    if "acceptance" in record and record["acceptance"] != acceptance_identity(card):
+        raise ValueError("Evidence acceptance criteria changed.")
+
+
+def changed_inputs(record, actual):
+    """Return the affected input selections for targeted rechecking."""
+    old = {item["path"]: item for item in record["inputs"]}
+    new = {item["path"]: item for item in actual["inputs"]}
+    return sorted(path for path in old.keys() | new.keys() if old.get(path) != new.get(path))
+
+
+def describe_changes(record, actual):
+    changed = changed_fields(record, actual)
+    if "inputs" in changed:
+        changed[changed.index("inputs")] = "inputs (" + ", ".join(changed_inputs(record, actual)) + ")"
+    return changed
+
+
 def run(root: Path, args: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="kit evidence")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -310,6 +346,8 @@ def run(root: Path, args: list[str]) -> int:
     record.add_argument("--format", choices=("tap", "junit"), required=True)
     record.add_argument("--report", required=True)
     record.add_argument("--artifact", action="append", default=[])
+    record.add_argument("--criterion", action="append", default=[],
+                        help="identifier of an acceptance requirement covered by this report")
     verify = commands.add_parser("verify")
     verify.add_argument("id")
     reuse = commands.add_parser("reuse")
@@ -332,7 +370,8 @@ def run(root: Path, args: list[str]) -> int:
                 "type": "evidence", "id": uuid4().hex, "timestamp": datetime.now(timezone.utc).isoformat(),
                 "card": options.card, "parentCard": card.get("parentId"), "kind": options.kind,
                 "revision": current, "format": options.format,
-                "settings": settings(options.setting), **evidence,
+                "settings": settings(options.setting), "acceptance": acceptance_identity(card),
+                "criteria": sorted(set(options.criterion)), **evidence,
             }
             state["events"].append(event)
     else:
@@ -341,18 +380,21 @@ def run(root: Path, args: list[str]) -> int:
                       and row.get("id") == options.id), None)
         if event is None:
             raise ValueError(f"Unknown evidence ID: {options.id}")
+        card = next((row for row in state["issues"] if row["id"] == event["card"]), None)
+        check_acceptance(event, card)
         input_paths = [item["path"] for item in event["inputs"]]
         if options.command == "reuse":
             if event["kind"] not in KINDS:
                 raise ValueError("Unknown evidence kind.")
             if not event.get("environment") and event["revision"] != current:
                 raise ValueError("Legacy evidence lacks an environment fingerprint for cross-revision reuse.")
-            if settings(options.setting) != event["settings"]:
-                raise ValueError("Evidence settings changed.")
+            changes = changed_settings(event["settings"], settings(options.setting))
+            if changes:
+                raise ValueError("Evidence settings changed: " + ", ".join(changes))
             input_paths = options.input
         evidence = snapshot(root, event["format"], event["report"]["path"],
                             [item["path"] for item in event["artifacts"]], input_paths)
-        changed = changed_fields(event, evidence)
+        changed = describe_changes(event, evidence)
         if changed or revision(root) != current:
             raise ValueError("Evidence changed: " + ", ".join(changed or ["Git HEAD during verification"]))
     print(json.dumps({"id": event["id"], "card": event["card"], "kind": event["kind"],

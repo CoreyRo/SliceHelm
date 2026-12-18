@@ -176,3 +176,31 @@ class EvidenceTests(unittest.TestCase):
         for path in ("../other", ".delivery-kit/state.json", ".git/config"):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 evidence.project_path(self.root, path)
+
+    def test_acceptance_change_invalidates_only_affected_card(self):
+        with locked_state(self.root) as state:
+            state["issues"][0]["acceptance"] = "Render dashboard"
+            state["issues"].append({"id": "OTHER", "acceptance": "Export data"})
+        first = self.record()
+        other = self.invoke("record", "OTHER", "--kind", "focused", "--format", "junit",
+                            "--report", "report.xml", "--input", "src", "--setting", "runner=v1",
+                            "--criterion", "export-headers")
+        with locked_state(self.root) as state:
+            self.assertEqual(state["events"][-1]["criteria"], ["export-headers"])
+            state["issues"][0]["acceptance"] = "Render dashboard without error"
+        with self.assertRaisesRegex(ValueError, "acceptance criteria changed"):
+            self.reuse(first)
+        self.reuse(other)
+
+    def test_dependency_and_toolchain_changes_identify_affected_selection(self):
+        dependency = self.root / "lockfile"
+        dependency.write_text("dependency 1", encoding="utf-8")
+        event = self.invoke("record", "EXAMPLE-01", "--kind", "focused", "--format", "junit",
+                            "--report", "report.xml", "--input", "src", "--input", "lockfile",
+                            "--setting", "toolchain=v1")
+        args = ("reuse", event["id"], "--input", "src", "--input", "lockfile", "--setting")
+        with self.assertRaisesRegex(ValueError, "settings changed: toolchain"):
+            self.invoke(*args, "toolchain=v2")
+        dependency.write_text("dependency 2", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, r"inputs \(lockfile\)"):
+            self.invoke(*args, "toolchain=v1")

@@ -20,7 +20,11 @@ def now():
 
 def event(state, kind, card, **details):
     state["events"].append({"type": kind, "at": now(), "card": card, **details})
-    del state["events"][:-1000]
+    # Rolling activity must never evict verification receipts referenced by a card.
+    events = state["events"]
+    if len(events) > 1000:
+        keep_from = len(events) - 1000
+        events[:keep_from] = [row for row in events[:keep_from] if row.get("type") == "evidence"]
 
 
 def get_card(state, card_id):
@@ -71,11 +75,22 @@ def _bounded(value):
     return value.strip()
 
 
+def require_released(state, card_id):
+    checkpoints = state.get("coordination", {}).get("checkpoints", {})
+    seen = set()
+    while card_id:
+        if card_id in seen:
+            raise ValueError("Circular card hierarchy.")
+        seen.add(card_id)
+        if checkpoints.get(card_id, {}).get("holds"):
+            raise ValueError(f"Explicit hold on {card_id}. Record owner authorization before resuming.")
+        card_id = get_card(state, card_id).get("parentId")
+
+
 def _add(state, args):
     if not ID.fullmatch(args.id) or any(row["id"].casefold() == args.id.casefold() for row in state["issues"]):
         raise ValueError("Use a unique card ID containing letters, digits, dots, underscores or hyphens.")
-    if args.parent:
-        get_card(state, args.parent)
+    parent = get_card(state, args.parent) if args.parent else {}
     dependencies = list(dict.fromkeys(args.blocked_by))
     for dependency in dependencies:
         get_card(state, dependency)
@@ -84,6 +99,11 @@ def _add(state, args):
         "parentId": args.parent, "blockedBy": dependencies,
         "acceptance": _bounded(args.acceptance), "source": "local", "url": None,
     }
+    milestone = _bounded(args.milestone) if args.milestone else parent.get("milestone")
+    if milestone:
+        if args.parent and milestone != parent.get("milestone"):
+            raise ValueError("Use the milestone recorded on the parent.")
+        card["milestone"] = milestone
     state["issues"].append(card)
     event(state, "card_added", args.id)
     return card
@@ -93,6 +113,12 @@ def _set_status(state, args):
     card = get_card(state, args.id)
     if card["status"] == args.value:
         return card
+    if args.value in ("in_progress", "review", "done"):
+        require_released(state, args.id)
+    if args.value == "in_progress":
+        require_milestone(state, args.id)
+    if args.value == "done" and state.get("coordination", {}).get("qa", {}).get(args.id, {}).get("result") == "fail":
+        raise ValueError("Resolve the failed QA result before closing this card.")
     if args.value in ("in_progress", "done"):
         unfinished = [
             dependency for dependency in card.get("blockedBy", [])
@@ -106,17 +132,34 @@ def _set_status(state, args):
         if unfinished:
             raise ValueError("Unfinished prerequisites or child cards: " + ", ".join(unfinished))
     card["status"] = args.value
+    verification = state.get("coordination", {}).get("qa", {}).get(args.id, {})
+    if verification.get("result") == "pass" and args.value not in ("review", "done"):
+        verification["superseded"] = True
     event(state, "card_status", args.id, status=args.value)
     return card
 
 
+def require_milestone(state, card_id):
+    card = get_card(state, card_id)
+    milestone = card.get("milestone")
+    if not milestone:
+        raise ValueError("Link the slice and its children to a verified milestone before implementation.")
+    if card.get("parentId") and get_card(state, card["parentId"]).get("milestone") != milestone:
+        raise ValueError("Reconcile the parent and child milestone before implementation.")
+
+
 def _start(state, card_id):
+    require_released(state, card_id)
     result = packet(state, card_id)
     parent = result["slice"]
     if parent["status"] not in ("backlog", "ready", "in_progress"):
         return {**result, "started": False, "reason": "Slice status does not allow start."}
     if not result["cards"]:
         return {**result, "started": False, "reason": "Plan child cards before starting."}
+    if not parent.get("milestone") or any(
+        child.get("milestone") != parent["milestone"] for child in result["cards"]
+    ):
+        return {**result, "started": False, "reason": "Verify the milestone on the slice and all children."}
     # Planned sequencing inside the authorized slice stays in the packet.
     if any(not blocker.get("withinSlice") for blocker in result["blockers"]):
         return {**result, "started": False, "reason": "Resolve external or explicit blockers first."}
@@ -132,6 +175,7 @@ def _project_path(root, item):
     raw = Path(item)
     if raw.is_absolute() or raw.anchor:
         raise ValueError("Use project-relative reservation paths.")
+    root = Path(root).resolve(strict=True)
     path = (root / raw).resolve()
     if not path.is_relative_to(root):
         raise ValueError("Reservation paths must stay within the project.")
@@ -147,7 +191,8 @@ def _overlaps(left, right):
 def _claim(root, state, args):
     if not ID.fullmatch(args.id) or any(not ID.fullmatch(resource) for resource in args.resource):
         raise ValueError("Use simple IDs for workers and resources.")
-    get_card(state, args.card)
+    require_released(state, args.card)
+    require_milestone(state, args.card)
     files = list(dict.fromkeys(_project_path(root, path) for path in args.file))
     resources = list(dict.fromkeys(resource.casefold() for resource in args.resource))
     if not files and not resources:
@@ -224,6 +269,7 @@ def register(parsers):
     add.add_argument("--title", required=True)
     add.add_argument("--acceptance", required=True)
     add.add_argument("--parent")
+    add.add_argument("--milestone", help="milestone reference inherited from the parent when omitted")
     add.add_argument("--blocked-by", action="append", default=[])
     change = card.add_parser("status")
     change.add_argument("id")

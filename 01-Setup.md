@@ -7,12 +7,15 @@ Record the goal and boundaries in the [product brief](Templates/Product-Brief.md
 | Role | Responsibility |
 | --- | --- |
 | Owner | Defines the outcome and authorizes scope and release decisions |
-| Coordinator | Resolves dependencies, allocates authorized work, and checks evidence |
+| Coordinator | Plans milestones and vertical slices, resolves dependencies and allocates authorized work |
+| PM | Searches existing coverage, administers the tracker, verifies parent and milestone relationships, and reports verified status |
+| Department lead | Coordinates the assigned department's execution and exclusive ownership |
 | Card owner | Implements and verifies the assigned scenario within its write scope |
+| QA | Accepts completed testable cards, checks uncovered acceptance, records verdicts, and routes defects |
 | Reviewer | Reviews evidence and changes under the project's review rules |
 | Acceptance owner | Exercises the integrated user workflow and records the result |
 
-Required for this workflow are written scope, observable acceptance, an accountable owner, focused card checks, and integrated slice evidence before marking delivery complete. A work tracker, dashboard, parallel workers, and automation are optional. A Markdown list can serve as the tracker. Track only work the project owner explicitly requests. Record unsolicited discoveries in the current handoff as observations pending an owner decision.
+Required for this workflow are written scope, observable acceptance, accountable ownership, a coherent milestone and slice, focused card checks, and integrated acceptance before marking delivery complete. A dedicated tracker, dashboard, parallel workers, and automation are optional. A Markdown list can serve as the tracker. Track only work the project owner explicitly requests. Record unsolicited discoveries in the current handoff as observations pending an owner decision. Follow [slice planning](.agents/skills/slice-planning/SKILL.md) and [department routing](.agents/skills/department-delegation/SKILL.md).
 
 ## Establish the baseline
 
@@ -22,7 +25,7 @@ Have the technical owner run the project's documented focused baseline procedure
 
 ## Choose a local setup
 
-Use the [one-paste Codex setup or the Python installer](INSTALL.md) to add project-local instructions and skills and initialize the runtime. The default initialization seeds an example board. Keep `.delivery-kit/` local and ignored by Git. Never commit its local state. To maintain the workflow by hand, adapt [the project instructions template](Templates/AGENTS.md) and copy only the templates your team wants to maintain.
+Use the [one-paste Codex setup or the Python installer](INSTALL.md) to add project-local instructions and skills and initialize the runtime. The default initialization seeds an example board and prepares local operational context from the installed rules and skills. The [context subsystem](CONTEXT.md) uses SQLite and FTS5, with optional local semantic ranking. GraphRAG remains an optional integration. Keep `.delivery-kit/` local and ignored by Git. Never commit its local state. To maintain the workflow by hand, adapt [the project instructions template](Templates/AGENTS.md) and copy only the templates your team wants to maintain.
 
 Suggested layout for a new project. Adapt the documentation directory and retain existing source and test locations.
 
@@ -45,7 +48,7 @@ Fill in these placeholders with verified project commands. Text in angle bracket
 <local launch command>
 <focused check command>
 <full regression command after slice completion>
-<build command at milestone completion only>
+<build command at milestone completion or explicit earlier request>
 ```
 
 Begin with [one requested vertical slice](02-Delivery.md).

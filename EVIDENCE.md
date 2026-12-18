@@ -3,7 +3,7 @@
 Run your test command and save its complete report inside the target Git checkout. Capture relevant source, test data, tool versions, configuration and environment settings for the run. Use narrow project-relative input paths and keep the report and other outputs outside those input paths. Include untracked and dirty files that affect the test. Avoid secrets in settings, reports and artifacts.
 
 ```sh
-python -B plugins/software-delivery-kit/runtime/kit.py evidence record EXAMPLE-01 --kind focused --format tap --report reports/test.tap --artifact build/app.zip --input src --input tests --input package-lock.json --setting node=20.20.2 --setting suite=orders
+python -B plugins/software-delivery-kit/runtime/kit.py evidence record EXAMPLE-01 --kind focused --format tap --report reports/test.tap --artifact build/app.zip --input src --input tests --input package-lock.json --setting node=20.20.2 --setting suite=orders --criterion export-headers
 python -B plugins/software-delivery-kit/runtime/kit.py evidence verify EVIDENCE_ID
 python -B plugins/software-delivery-kit/runtime/kit.py evidence reuse EVIDENCE_ID --input src --input tests --input package-lock.json --setting node=20.20.2 --setting suite=orders
 ```
@@ -16,7 +16,9 @@ Use `--kind integrated`, `final`, `playtest`, or `uat` when recording a passing 
 
 Node TAP support expects TAP 13, completed plans, sequential test numbers and the Node totals footer. JUnit support covers unnamespaced UTF-8 `testsuite` and `testsuites` reports with explicit test cases. When present, suite counts must match observed cases and results. Both formats require at least one passing case and reject failures, malformed structure or inconsistent counts. TAP skips and TODOs and JUnit skips are counted separately. Inspect these counts against your own acceptance criteria. XML DTDs and reports over 32 MiB are rejected.
 
-The CLI records files as they exist when invoked. Capture the report and record evidence before changing inputs. The CLI cannot establish which files or environment the runner actually used, authenticate who produced a report, or infer missing dependencies. Verification uses local state as its trust boundary.
+Record separate evidence for checks with distinct inputs. Repeat `--criterion` with the identifiers of the acceptance requirements exercised. New records also fingerprint the linked card's current acceptance field. A change to that field invalidates evidence for that card, independently of other cards. Older records without this field remain readable; establish their acceptance coverage from the original evidence before relying on it. On reuse, mismatched input selections and setting keys are named in error messages. Include lockfiles in inputs and resolved dependency, configuration and toolchain versions in settings. Use these diagnostics to determine the checks and downstream scenarios requiring re-verification.
+
+The CLI records files as they exist when invoked. Capture the report and record evidence before changing inputs. The CLI cannot establish which files or environment the runner actually used, authenticate who produced a report, or infer missing dependencies. Verification uses local state as its trust boundary. Consult the [verification evidence skill](.agents/skills/verification-evidence/SKILL.md) for verification stages, acceptance, evidence reuse and approval boundaries.
 
 ## Handoff evidence and build receipts
 

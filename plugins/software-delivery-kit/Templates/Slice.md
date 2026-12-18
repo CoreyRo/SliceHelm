@@ -3,7 +3,7 @@
 ## Parent entry
 
 - **Key and outcome** · [Stable key and user-visible outcome]
-- **Existing epic and milestone** · [Link each only when known. Verify builds only at milestone completion.]
+- **Milestone** · [Required stable milestone ID, outcome and completion gate]
 - **Authorization** · [Owner decision or reference]
 - **Accountable lead** · [Role]
 - **Integrated acceptance** · [Starting state, normal user actions, expected result]
@@ -15,6 +15,7 @@
 
 Copy this section for each testable scenario.
 
+- **Milestone** · [Same milestone ID as parent, confirmed by PM]
 - **Key and parent** · [Stable key and parent link]
 - **Given / When / Then** · [Starting state / user action / observable result]
 - **Owner and write scope** · [One owner and owned paths or interfaces]

@@ -111,6 +111,15 @@ class EfficiencyTests(unittest.TestCase):
         self.assertEqual(self.handoff("unknown", target="github")["action"], "disabled")
         self.assertEqual(self.handoff(self.record(), target="markdown")["action"], "preview")
 
+    def test_handoff_rejects_changed_acceptance_for_recorded_scope(self):
+        with locked_state(self.root) as state:
+            state["issues"][0]["acceptance"] = "Export filtered rows"
+        receipt = self.record()
+        self.handoff(receipt)
+        with locked_state(self.root) as state:
+            state["issues"][0]["acceptance"] = "Export filtered rows and headers"
+        self.handoff(receipt, error="acceptance criteria changed")
+
     def test_external_payload_omits_paths_and_settings_but_hash_covers_them(self):
         preferences = {key: choices[0] for key, choices in CHOICES.items()}
         self.write(".delivery-kit/preferences.json", json.dumps(preferences))

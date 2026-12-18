@@ -116,9 +116,8 @@ class UpdateTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual((fresh / path).read_bytes(), (self.target / path).read_bytes())
         policy = (fresh / "AGENTS.md").read_text(encoding="utf-8")
-        for rule in ("complete scoped board", "only changed requirements", "role-specific",
-                     "across unrelated commits", "Verify builds only at milestone completion",
-                     "Index only changed files", "only verified statuses"):
+        for rule in ("context-efficiency", "slice-planning", "pause-resume", "PM never tests",
+                     "verification-evidence", "rule-audit"):
             self.assertIn(rule, policy)
         self.assertEqual((self.target / CONFIG).read_bytes(), b"local configuration")
         self.assertEqual((self.target / STATE).read_bytes(), b"local state")
