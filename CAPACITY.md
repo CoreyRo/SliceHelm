@@ -1,8 +1,8 @@
 # Worker capacity
 
-SliceHelm Normal Work defaults to a ceiling of four concurrent subagents per chat. Start with the fewest workers the assignment needs, and delegate only when authorized. Four is SliceHelm's workflow default. Codex chooses its own default when its concurrency setting is unset.
+Start each new assignment in [Normal Work](.agents/skills/normal-work/SKILL.md). Each department has a default ceiling of four concurrent execution subagents, excluding its coordinator. Delegate only authorized independent work and fill available productive capacity. Department limits are independent, and actual host capacity, project rules and shared resources still constrain launches. Codex chooses its own default when its concurrency setting is unset.
 
-Configure Codex for at least seven subagents if you plan to use Swarm. An explicit Swarm uses all seven slots when at least seven useful independent tasks are ready. The Coordinator may use a higher limit with explicit approval. Use fewer workers when the assignment has less ready work or when the project rules, session capacity, or shared resources impose a lower limit. Keep prerequisite work serial.
+Configure Codex for at least seven subagents if you plan to use [Swarm](.agents/skills/swarm/SKILL.md). Explicit Swarm authorization for the current assignment permits seven concurrent execution subagents per department, excluding its coordinator, when at least seven useful independent tasks are ready and capacity permits. The Coordinator may use a higher limit with explicit approval and host support. Keep prerequisite work serial. Follow [department delegation](.agents/skills/department-delegation/SKILL.md) for assignment tracking, verified launches, capacity refills and completion.
 
 ## Set the Codex limit
 

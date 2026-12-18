@@ -108,9 +108,9 @@ class DeliveryFlowTests(unittest.TestCase):
 
     def test_local_delivery_slice(self):
         self.invoke("init", "--empty")
-        self.read("card", "add", "BASE", "--title", "Confirm export format",
+        self.read("card", "add", "BASE", "--milestone", "Reporting", "--title", "Confirm export format",
                   "--acceptance", "CSV columns are documented.")
-        self.read("card", "add", "EXPORT-01", "--title", "Export filtered orders",
+        self.read("card", "add", "EXPORT-01", "--milestone", "Reporting", "--title", "Export filtered orders",
                   "--acceptance", "The downloaded CSV contains completed orders.")
         self.read("card", "add", "EXPORT-01.1", "--title", "Exercise filtered download",
                   "--acceptance", "The completed order appears in the CSV.",

@@ -26,6 +26,8 @@ when closing a card.
 ## [SLICE-ID] — [User outcome]
 
 - Parent: none
+- Milestone: [Milestone ID]
+- Children: [SLICE-ID.1]
 - Status: backlog
 - Owner: [Coordinator]
 - Blocked by: [Prerequisite card IDs or none]
@@ -36,6 +38,7 @@ when closing a card.
 ### [SLICE-ID.1] — [Testable scenario]
 
 - Parent: [SLICE-ID]
+- Milestone: [Milestone ID]
 - Status: backlog
 - Owner: [Assignee]
 - Blocked by: [Prerequisite card IDs or none]

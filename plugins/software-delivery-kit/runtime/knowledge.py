@@ -51,16 +51,25 @@ def checked_path(base, relative):
 
 def source_path(base, relative):
     path = checked_path(base, relative)
-    parts = path.relative_to(base).parts
-    if (any(part.startswith(".") or part.casefold() in BLOCKED for part in parts)
-            or path.name.startswith("~")
-            or any(ext.casefold() in BLOCKED_SUFFIXES for ext in path.suffixes)
-            or any(word in path.stem.casefold() for word in SENSITIVE)
-            or path.suffix.casefold() not in TEXT_TYPES):
+    if source_exclusion(path.relative_to(base)):
         raise ValueError("Path is outside the supported source scope.")
     if not path.is_file():
         raise ValueError("An existing regular source file is required.")
     return path
+
+
+def source_exclusion(path):
+    if any(part.startswith(".") for part in path.parts):
+        return "hidden-path"
+    if any(part.casefold() in BLOCKED for part in path.parts):
+        return "reserved-path-component"
+    if path.name.startswith("~") or any(ext.casefold() in BLOCKED_SUFFIXES for ext in path.suffixes):
+        return "temporary-file"
+    if any(word in path.stem.casefold() for word in SENSITIVE):
+        return "sensitive-name"
+    if path.suffix.casefold() not in TEXT_TYPES:
+        return "unsupported-file-type"
+    return None
 
 
 def source(base, relative):
@@ -93,6 +102,8 @@ def atomic_json(path, data):
         temporary = Path(stream.name)
         try:
             json.dump(data, stream, ensure_ascii=False)
+            stream.flush()
+            os.fsync(stream.fileno())
             stream.close()
             os.replace(temporary, path)
         finally:
@@ -107,12 +118,32 @@ def lines_with_headings(text):
         yield number, line, heading
 
 
+def read_index(state):
+    entries = read_json(state, "knowledge.json", {})
+    if (not isinstance(entries, dict) or len(entries) > MAX_FILES
+            or any(not isinstance(entry, dict)
+                   or not isinstance(entry.get("text"), str)
+                   or not isinstance(entry.get("digest"), str)
+                   for entry in entries.values())):
+        raise ValueError("Invalid or unsupported knowledge index schema.")
+    return entries
+
+
 def build_index(root, paths, *, refresh=False):
     base = root_path(root)
     if not 1 <= len(paths) <= MAX_FILES:
         raise ValueError(f"Supply between 1 and {MAX_FILES} approved files.")
     state = prepare_state_directory(base)
-    old = read_json(state, "knowledge.json", {})
+    try:
+        old = read_index(state)
+    except ValueError:
+        if not refresh:
+            raise
+        # Replacement is allowed only for a regular, unlinked local cache.
+        cache = checked_path(state, "knowledge.json")
+        if not cache.is_file() or cache.stat().st_nlink != 1:
+            raise
+        old = {}
     current = {}
     reused = 0
     for candidate in paths:
@@ -153,7 +184,7 @@ def fresh_entries(base, entries):
             _, contents = source(base, path)
         except (OSError, ValueError):
             continue
-        if "text" in entry and entry["digest"] == fingerprint(contents):
+        if entry["digest"] == fingerprint(contents) and entry["text"] == contents:
             yield path, entry
 
 
@@ -163,7 +194,7 @@ def search(root, query, limit=5):
     if type(limit) is not int or not 1 <= limit <= 20:
         raise ValueError("Limit must be between 1 and 20.")
     base = root_path(root)
-    entries = read_json(state_directory(base), "knowledge.json", {})
+    entries = read_index(state_directory(base))
     results = []
     for path in sorted(entries):
         entry = entries[path]
@@ -178,9 +209,49 @@ def search(root, query, limit=5):
 
 def index_status(root):
     base = root_path(root)
-    entries = read_json(state_directory(base), "knowledge.json", {})
+    entries = read_index(state_directory(base))
     return {"indexed": len(entries),
             "stale": sorted(entries.keys() - dict(fresh_entries(base, entries)).keys())}
+
+
+def diagnose(root, paths):
+    """Inspect explicit reviewed candidates and index integrity without emitting contents."""
+    base = root_path(root)
+    if len(paths) > MAX_FILES:
+        raise ValueError(f"Supply at most {MAX_FILES} reviewed candidate files.")
+    try:
+        entries = read_index(state_directory(base))
+        fresh = set(dict(fresh_entries(base, entries)))
+        local = {"state": "stale" if set(entries) - fresh else "ready" if entries else "empty",
+                 "indexed": len(entries), "stale": len(set(entries) - fresh)}
+    except (OSError, ValueError):
+        entries, fresh = {}, set()
+        local = {"state": "unreadable-or-incompatible"}
+    candidates = []
+    for number, candidate in enumerate(paths, 1):
+        try:
+            path = checked_path(base, candidate).relative_to(base)
+            result = source_exclusion(path)
+            if result is None:
+                relative, _ = source(base, candidate)
+                result = ("current" if relative in fresh else
+                          "stale" if relative in entries else "outside-index")
+        except (OSError, ValueError):
+            result = "unreadable-or-unsafe"
+        candidates.append({"candidate": number, "state": result})
+    return {"local": local, "candidates": candidates,
+            "graph": graph_diagnostics(base)}
+
+
+def direct_search(root, paths, query, limit=5):
+    """Search a reviewed list of live files without depending on the cache."""
+    base = root_path(root)
+    check_query(query)
+    if not 1 <= len(paths) <= MAX_FILES or not 1 <= limit <= 20:
+        raise ValueError("Supply a bounded source list and a limit between 1 and 20.")
+    entries = dict((path, {"text": contents}) for path, contents in
+                   (source(base, candidate) for candidate in paths))
+    return list(ranked_matches(entries, query))[:limit]
 
 
 def impact(root, paths):
@@ -237,7 +308,12 @@ def graph_archive(root):
 
 def verify_graph_inputs(base, workspace):
     manifest = read_json(workspace, "sources.json", {})
-    if not 1 <= len(manifest) <= MAX_FILES:
+    if (not isinstance(manifest, dict) or not 1 <= len(manifest) <= MAX_FILES
+            or any(not isinstance(item, dict)
+                   or not isinstance(item.get("file"), str)
+                   or not isinstance(item.get("digest"), str)
+                   or Path(item["file"]).name != item["file"]
+                   for item in manifest.values())):
         raise ValueError("Prepare a reviewed GraphRAG corpus first.")
     inputs = checked_path(workspace, "input")
     if {path.name for path in inputs.iterdir()} != {item["file"] for item in manifest.values()}:
@@ -285,6 +361,37 @@ def graph_outputs(workspace):
     return hashes
 
 
+def graph_diagnostics(base):
+    """Check the local receipt without running any provider or returning private data."""
+    try:
+        workspace = checked_path(state_directory(base), "graph")
+        if not workspace.is_dir():
+            return "not-prepared"
+        manifest = verify_graph_inputs(base, workspace)
+    except (OSError, ValueError):
+        return "source-scope-stale-or-incompatible"
+    try:
+        config = graph_configuration(workspace)
+    except (OSError, ValueError):
+        return "configuration-unreadable-or-missing"
+    try:
+        receipt = read_json(workspace, "indexed.json", {})
+        if not receipt:
+            return "index-missing-or-interrupted"
+        if not isinstance(receipt, dict) or not {"sources", "config", "outputs"} <= receipt.keys():
+            return "receipt-incompatible"
+        if receipt["sources"] != manifest:
+            return "index-source-stale"
+        if receipt["config"] != config:
+            return "index-configuration-stale"
+        outputs = graph_outputs(workspace)
+        if not outputs or receipt["outputs"] != outputs:
+            return "index-output-stale"
+    except (OSError, ValueError):
+        return "receipt-or-output-unreadable"
+    return "receipt-current"
+
+
 def graph_invoke(root, executable, operation, query=None, method="local"):
     if operation not in {"index", "query"} or method not in {"local", "global"}:
         raise ValueError("Unsupported GraphRAG operation or query method.")
@@ -324,6 +431,12 @@ def run(root, args):
         if name == "index":
             command.add_argument("--refresh", action="store_true", help="ignore cached file metadata")
     commands.add_parser("status")
+    diagnostic = commands.add_parser("diagnose")
+    diagnostic.add_argument("paths", nargs="*")
+    direct = commands.add_parser("direct-search")
+    direct.add_argument("query")
+    direct.add_argument("paths", nargs="+")
+    direct.add_argument("--limit", type=int, default=5)
     commands.add_parser("graph-archive").add_argument("--confirm", action="store_true", required=True)
     search_parser = commands.add_parser("search")
     search_parser.add_argument("query")
@@ -346,6 +459,10 @@ def run(root, args):
         result = impact(root, options.paths)
     elif options.command == "status":
         result = index_status(root)
+    elif options.command == "diagnose":
+        result = diagnose(root, options.paths)
+    elif options.command == "direct-search":
+        result = direct_search(root, options.paths, options.query, options.limit)
     elif options.command == "graph-prepare":
         result = graph_prepare(root, options.paths)
     elif options.command == "graph-archive":

@@ -16,7 +16,16 @@ import sys
 
 
 NEW_SKILLS = ("markdown-kanban", "optimization-coordinator", "slicehelm-update")
+WORKFLOW_SKILLS = (
+    "context-efficiency", "slice-planning", "feedback-intake", "board-reconciliation",
+    "pause-resume", "dev-shutdown", "rule-audit",
+)
+OPTIONAL_SKILLS = (
+    "visual-qa", "ui-consistency", "accessibility", "performance-budget",
+    "build-delivery", "installer-verification", "data-migration", "asset-provenance",
+)
 SKILLS = (
+    *WORKFLOW_SKILLS, *OPTIONAL_SKILLS,
     "department-delegation",
     "markdown-kanban",
     "normal-work",
@@ -109,7 +118,7 @@ def install(source, target, *, dry_run, files=None):
             print(f"Created: {relative}")
 
 
-RUNTIME = ("build_cache", "dashboard", "evidence", "handoff", "integrations", "kit", "knowledge", "preferences",
+RUNTIME = ("build_cache", "context", "context_store", "context_compiler", "context_vectors", "coordination", "dashboard", "evidence", "handoff", "integrations", "kit", "knowledge", "preferences",
            "storage", "workflow")
 PROJECT_KIT = Path(".delivery-kit")
 PREFERENCES_SCRIPT = PROJECT_KIT / "runtime" / "preferences.py"
@@ -137,35 +146,14 @@ Record GraphRAG as deferred in the project checkpoint if I decline, later
 confirmation is pending, or verification is incomplete. Record it as verified
 only after an approved index and sample query both succeed. Include the evidence.
 
-Relay each instruction to PM and wait for card IDs before assigning work.
-PM checks the backlog first, creates only missing cards and infers existing
-epic and milestone links independently, leaving unknown links unset.
-PM never tests. PM immediately sends IDs and statuses to the Coordinator
-after intake and when PM work finishes. Departments immediately send PM
-the ID and In progress, then report non-testable completion directly to PM.
-For testable work, loop smoke checks and fixes until passing or blocked.
-Developers record focused checks before handoff only to QA.
-QA immediately sends PM the ID and In review, then Pass or Fail with evidence for cards and release notes.
-QA sends nothing to the Coordinator.
-Send fixes directly to the responsible department. QA trusts matching developer results
-and never repeats verified tests. Use quick uncovered card UAT only.
-QA loops only during full regression after slice completion. Verify builds only at milestone completion.
-- Read the complete scoped board at intake, scope changes and closure only. Between events retrieve changed cards and affected dependencies. Never rescan the backlog routinely.
-- Reuse available workers where practical. Start with role-specific instructions, source excerpts and acceptance criteria. Fetch details on demand without inheriting whole chats. After assignment send only changed requirements, dependencies, blockers and decisions. Never resend the packet.
-- Fingerprint relevant inputs, configuration, environment and coverage. Preserve matching evidence across unrelated commits. Recheck only invalidated coverage. Keep exact-revision review, approval and release gates separate.
-- Use completion events instead of polling. PM reports only verified statuses and card IDs to Coordinator. Omit staffing and procedural boilerplate.
-- Index only changed files. Exclude generated builds, QA artifacts, logs, caches, dependencies and temporary files. Retrieve targeted passages.
+Follow the installed AGENTS.md and any SliceHelm companion within project overrides.
+Load context-efficiency for targeted handoffs, slice-planning for new work and
+pause-resume for interrupted work. Keep mutable context in approved local state.
+Honor holds. PM never tests. Reuse verified coverage and preserve mandatory gates.
+Leave optimization dormant until explicitly activated by the owner.
 
-Accept scoped QA signoff without a second verification. Preserve all required gates and authorizations.
-
-Keep the optional optimization-coordinator dormant until the project owner
-explicitly activates it. Never launch it during setup or resume. Once activated,
-it can coordinate all departments directly within the approved scope and budget.
-
-On handoff or resume, trust recorded QA results for the same target, inputs,
-environment and coverage. Skip repeat verification of confirmed results.
-Check only missing or conflicting evidence and areas affected by relevant changes.
-Preserve mandatory fresh checks, reviews and release gates. Hold unmet gates without repeating verified coverage.
+Check local context with the installed kit.py context get-index-health command.
+If the index is unavailable, follow the authoritative Markdown directly.
 
 SliceHelm GraphRAG guide:
 https://github.com/CoreyRo/SliceHelm/blob/main/04-GraphRAG-and-MCP.md
@@ -192,6 +180,24 @@ rerun the setup preferences command with --reconfigure and the revised choices.
 
 
 CLOSE_COPIES = (Path(".agents") / CLOSE_REFERENCE, PROJECT_KIT / "plugin" / CLOSE_REFERENCE)
+
+
+def _workflow_paths():
+    for name in (*WORKFLOW_SKILLS, *OPTIONAL_SKILLS):
+        for root in (Path(".agents"), PROJECT_KIT / "plugin"):
+            yield root / "skills" / name / "SKILL.md"
+    for name in ("coordination", "context", "context_store", "context_compiler", "context_vectors"):
+        yield PROJECT_KIT / "runtime" / f"{name}.py"
+
+
+def _validate_workflow(payload):
+    # Older releases have none of this group. Never silently drop a partial upgrade.
+    expected = set(_workflow_paths())
+    if (expected.intersection(payload) or b"context-efficiency" in payload.get(INSTRUCTIONS, b"")
+            or b'"coordination"' in payload.get(PROJECT_KIT / "runtime/kit.py", b"")):
+        missing = expected.difference(payload)
+        if missing:
+            raise InstallError(f"Incomplete workflow payload: {min(missing)}")
 
 
 def _validate_close_reference(payload):
@@ -232,13 +238,14 @@ def _archive_files(archive, commit):
         del sources[PREFERENCES_SCRIPT]
     payload = {}
     for path, entry in sources.items():
-        if path in CLOSE_COPIES and prefix + entry.as_posix() not in names:
+        if (path in CLOSE_COPIES or path in set(_workflow_paths())) and prefix + entry.as_posix() not in names:
             continue
         member = archive.getinfo(prefix + entry.as_posix())
         if member.is_dir() or member.file_size > FILE_LIMIT or stat.S_ISLNK(member.external_attr >> 16):
             raise InstallError(f"Unsupported archive member: {entry}")
         payload[path] = archive.read(member)
     _validate_close_reference(payload)
+    _validate_workflow(payload)
     return payload
 
 

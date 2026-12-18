@@ -1,6 +1,6 @@
 # Automation recipes
 
-SliceHelm includes project-local cards and activity records, a loopback dashboard, an approved-file knowledge index, and evidence commands. Start with the [runtime guide](RUNTIME.md). Local use needs no external tracker or model provider. The contracts below describe how to extend these features or maintain equivalent records by hand. Confirm the behavior of any adapter before relying on it. External sources and writes require approval for their specific targets.
+SliceHelm includes project-local cards and activity records, a loopback dashboard, an operational context compiler, an approved-file literal knowledge index, and evidence commands. Start with the [runtime guide](RUNTIME.md) and [operational context guide](CONTEXT.md). Local use needs no external tracker or model provider. The contracts below describe how to extend these features or maintain equivalent records by hand. Confirm the behavior of any adapter before relying on it. External sources and writes require approval for their specific targets.
 
 ## Tracker snapshots and deltas
 
@@ -41,6 +41,16 @@ SliceHelm includes project-local cards and activity records, a loopback dashboar
 **Verify.** Rename and remove sample files, update a dependency, and include a disallowed file fixture. Confirm stale entries disappear, suggested impact updates, and disallowed text never enters the index.
 
 **Manual.** Search filenames and text, open the owning source, and follow documented callers or dependents. Record impacted areas and checks in the slice notes.
+
+## Operational context compilation
+
+**Contract.** Markdown owns project rules and decisions, and local delivery records own execution state. A project-local SQLite index represents reviewed sources, cited passages, metadata and explicit relationships. Mandatory instructions must survive retrieval budgets. Local checkpoints and evidence remain recoverable independently of the index.
+
+**Recipe.** Synchronize installed governing Markdown and kit-owned skills together with the complete additional reviewed Markdown list. Reuse unchanged passage hashes and embeddings, remove deleted sources and invalidate retrieval caches when the corpus changes. Use `context get-context` with the task, role, operation and optional scope and budget. Resolve mandatory rules and their dependencies deterministically, then select relevant keyword and optional semantic passages under the role's context budget. Record estimated tokens, latency, mandatory coverage and cache reuse through the CLI. The read-only MCP context tools retrieve equivalent scoped information; run synchronization and migration through the CLI. See [operational context](CONTEXT.md) for the command and tool contract.
+
+**Verify.** Use identical representative tasks across roles and compare selected instructions and citations against governing Markdown. Change a required rule, remove a source, and simulate unavailable vector retrieval. Confirm applicable mandatory instructions remain present, stale context is refreshed or rejected, the relevant citations are current, and FTS5 remains available. Treat token savings and context estimates as secondary to complete mandatory rule coverage and task correctness.
+
+**Manual.** Read the governing rules, applicable skills and current checkpoint for the authorized scope, then retrieve targeted source excerpts. Continue with local literal search if an index or optional integration is unavailable.
 
 ## Content fingerprints and test evidence
 

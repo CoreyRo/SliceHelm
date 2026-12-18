@@ -6,13 +6,15 @@ import importlib.util
 import json
 import os
 import shutil
+import sqlite3
 import sys
 from pathlib import Path
 
+import context as operational
 from storage import initialized, locked_state, read_state
 from workflow import execute, packet, register, summary
 
-MODULES = ("dashboard", "knowledge", "integrations", "evidence")
+MODULES = ("context", "coordination", "dashboard", "knowledge", "integrations", "evidence")
 COMMAND_MODULES = {name: name for name in MODULES} | {"build-cache": "build_cache"}
 PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
 MAX_FRAME = 64 * 1024
@@ -22,16 +24,17 @@ EXAMPLE = [
         "id": "EXPORT-01", "title": "Export filtered orders as CSV", "status": "backlog",
         "parentId": None, "blockedBy": [],
         "acceptance": "Apply a status filter, export CSV, and verify only matching rows.",
-        "source": "example", "url": None,
+        "source": "example", "url": None, "milestone": "Reporting",
     },
     {
         "id": "EXPORT-01.1", "title": "Verify CSV reflects the selected filter", "status": "backlog",
         "parentId": "EXPORT-01", "blockedBy": [],
         "acceptance": "Use matching and nonmatching orders and check the downloaded rows.",
-        "source": "example", "url": None,
+        "source": "example", "url": None, "milestone": "Reporting",
     },
 ]
 TOOLS = {
+    **operational.TOOLS,
     "search": ("Search the approved local index for literal project text.", {
         "query": {"type": "string", "minLength": 1, "maxLength": 256},
     }),
@@ -57,12 +60,19 @@ def _tool_call(root, params):
         raise ValueError("Unknown read-only tool.")
     args = params.get("arguments", {})
     properties = TOOLS[name][1]
-    if not isinstance(args, dict) or set(args) != set(properties):
+    required = set(properties) - operational.OPTIONAL.get(name, set())
+    if not isinstance(args, dict) or not required <= set(args) <= set(properties):
         raise ValueError("Supply only the documented tool arguments.")
-    for key, specification in properties.items():
-        value = args[key]
+    for key, value in args.items():
+        specification = properties[key]
+        if specification["type"] == "integer":
+            if type(value) is not int or not specification["minimum"] <= value <= specification["maximum"]:
+                raise ValueError(f"Invalid argument: {key}.")
+            continue
         if not isinstance(value, str) or not value.strip() or len(value) > specification["maxLength"]:
             raise ValueError(f"Invalid argument: {key}.")
+    if name in operational.TOOLS:
+        return operational.query(root, name, args, model_dir=os.environ.get("SLICEHELM_MODEL_DIR"))
     if name == "search":
         knowledge = importlib.import_module("knowledge")
         return knowledge.search(root, args["query"], limit=5)
@@ -75,7 +85,7 @@ def _tool_catalog():
         {
             "name": name, "description": description,
             "inputSchema": {
-                "type": "object", "properties": properties, "required": list(properties),
+                "type": "object", "properties": properties, "required": [k for k in properties if k not in operational.OPTIONAL.get(name, ())],
                 "additionalProperties": False,
             },
             "annotations": {"readOnlyHint": True, "openWorldHint": False},
@@ -151,7 +161,7 @@ def mcp(root):
                 if len(data) > MAX_RESULT:
                     raise ValueError("Result exceeds the size limit.")
                 result = {"content": [{"type": "text", "text": data}], "isError": False}
-            except (ImportError, OSError, ValueError, KeyError, TypeError, RecursionError):
+            except (ImportError, OSError, ValueError, KeyError, TypeError, sqlite3.Error, RecursionError):
                 result = {
                     "content": [{"type": "text", "text": "Tool request failed. Check arguments and local project state."}],
                     "isError": True,
@@ -215,6 +225,11 @@ def main(argv=None):
                 new = not initialized(root)
                 if new and not args.empty:
                     state["issues"].extend(EXAMPLE)
+            if operational.defaults(root):
+                try:
+                    operational.initialize(root)
+                except (sqlite3.Error, ValueError, OSError) as exc:
+                    print(f"Local context unavailable ({exc}). Read project Markdown directly.", file=sys.stderr)
             result = {"initialized": True, "exampleAdded": new and not args.empty}
         elif args.command == "doctor":
             result = {
@@ -228,7 +243,7 @@ def main(argv=None):
             result = execute(root, args)
         print(json.dumps(result, ensure_ascii=True, indent=2))
         return 2 if args.command == "start" and not result["started"] else 0
-    except (ImportError, OSError, ValueError, KeyError, TypeError) as exc:
+    except (ImportError, OSError, ValueError, KeyError, TypeError, sqlite3.Error) as exc:
         print(f"SliceHelm: {exc}", file=sys.stderr)
         return 2
 

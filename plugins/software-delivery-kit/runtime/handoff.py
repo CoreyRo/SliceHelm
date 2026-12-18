@@ -5,7 +5,7 @@ import hashlib
 import json
 import re
 
-from evidence import changed_fields, project_path, revision, settings, snapshot
+from evidence import check_acceptance, changed_settings, describe_changes, project_path, revision, settings, snapshot
 from preferences import checked_path, read_preferences
 from storage import read_state
 
@@ -54,19 +54,23 @@ def evidence_payload(state, root, scope, evidence_ids, head, mode, current_setti
         parent = issues.get(card, {}).get("parentId")
         if card not in issues or (scope != card and scope != parent) or parent != row["parentCard"]:
             raise ValueError(f"Evidence {evidence_id} is outside the current scope.")
+        check_acceptance(row, issues[card])
         if row["revision"] != head:
             if mode == "release" or not row.get("environment"):
                 raise ValueError(f"Evidence {evidence_id} has a stale Git HEAD for this gate.")
-        if (current_settings or row["revision"] != head) and current_settings != row["settings"]:
-            raise ValueError(f"Confirm matching --setting values for evidence {evidence_id}.")
+        if current_settings or row["revision"] != head:
+            changes = changed_settings(row["settings"], current_settings)
+            if changes:
+                raise ValueError(f"Confirm matching --setting values for evidence {evidence_id}: {', '.join(changes)}.")
         actual = snapshot(root, row["format"], row["report"]["path"],
                           [item["path"] for item in row["artifacts"]],
                           [item["path"] for item in row["inputs"]])
-        changed = changed_fields(row, actual)
+        changed = describe_changes(row, actual)
         if changed:
             raise ValueError(f"Evidence {evidence_id} changed: {', '.join(changed)}")
         result.append({key: row[key] for key in
-                       ("id", "card", "kind", "revision", "report", "summary", "artifacts", "inputs", "settings")})
+                       ("id", "card", "kind", "revision", "report", "summary", "artifacts", "inputs", "settings",
+                        "acceptance", "criteria") if key in row})
     return result
 
 
@@ -128,7 +132,7 @@ def run(root, args):
     if integrated_required and not any(
         row["kind"] in {"integrated", "final"} and row["card"] == options.scope for row in records
     ):
-        raise ValueError("Fresh integrated or final evidence must be recorded on the scope card.")
+        raise ValueError("Fresh integrated or final evidence, or matching reusable evidence, must be recorded on the scope card.")
     payload = {"version": 1, **destination, "revision": head, "evidence": records}
     external = options.target in {"linear", "github"}
     payload_hash = fingerprint({"version": 1, "disclosure": "digests" if external else "local",

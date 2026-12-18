@@ -34,30 +34,13 @@ Confirm the installed runtime's doctor command reports initialized as true. When
 
 Leave disabled integrations idle. With GitHub off, use local Git as needed and skip GitHub project actions, sync, and PRs. With dashboard off, skip dashboard generation and reporting. Use direct source search or local literal search when GraphRAG is deferred, pending, or blocked. A saved selection establishes my workflow preference. The explicit Yes authorizes eligible QA merges only. Get separate authorization for other remote project actions, provider setup, data disclosure, or possible cost. Leave credentials to me.
 
-Relay each instruction to PM and wait for card IDs before assigning work.
-PM checks the backlog first, creates only missing cards and infers existing
-epic and milestone links independently, leaving unknown links unset.
-PM never tests. PM immediately sends IDs and statuses to the Coordinator
-after intake and when PM work finishes. Departments immediately send PM
-the ID and In progress, then report non-testable completion directly to PM.
-For testable work, loop smoke checks and fixes until passing or blocked.
-Developers record focused checks before handoff only to QA.
-QA immediately sends PM the ID and In review, then Pass or Fail with evidence for cards and release notes.
-QA sends nothing to the Coordinator.
-Send fixes directly to the responsible department. QA trusts matching developer results
-and never repeats verified tests. Use quick uncovered card UAT only.
-QA loops only during full regression after slice completion. Verify builds only at milestone completion.
-- Read the complete scoped board at intake, scope changes and closure only. Between events retrieve changed cards and affected dependencies. Never rescan the backlog routinely.
-- Reuse available workers where practical. Start with role-specific instructions, source excerpts and acceptance criteria. Fetch details on demand without inheriting whole chats. After assignment send only changed requirements, dependencies, blockers and decisions. Never resend the packet.
-- Fingerprint relevant inputs, configuration, environment and coverage. Preserve matching evidence across unrelated commits. Recheck only invalidated coverage. Keep exact-revision review, approval and release gates separate.
-- Use completion events instead of polling. PM reports only verified statuses and card IDs to Coordinator. Omit staffing and procedural boilerplate.
-- Index only changed files. Exclude generated builds, QA artifacts, logs, caches, dependencies and temporary files. Retrieve targeted passages.
+Follow the installed AGENTS.md and any SliceHelm companion within project overrides.
+Load context-efficiency for targeted handoffs, slice-planning for new work and
+pause-resume for interrupted work. Keep mutable context in approved local state.
+Honor holds. PM never tests. Reuse verified coverage and preserve mandatory gates.
+Leave optimization dormant until explicitly activated by the owner.
 
-Accept scoped QA signoff without a second verification. Preserve all required gates and authorizations.
-
-Keep the optional optimization-coordinator dormant until the project owner
-explicitly activates it. Never launch it during setup or resume. Once activated,
-it can coordinate all departments directly within the approved scope and budget.
+After full setup, check the local context index using the installed kit.py context get-index-health command. Check the known planning route with context get-rules --role coordinator --operation planning. If SQLite is unavailable, follow project Markdown directly. Do not enable external retrieval as a fallback.
 
 For approved GraphRAG work, follow the project-knowledge skill. Confirm the allowlist, run a real index and smoke query against the approved corpus, and check the result against its sources. Report GraphRAG as verified only after both steps succeed.
 ```
@@ -66,6 +49,6 @@ For approved GraphRAG work, follow the project-knowledge skill. Confirm the allo
 
 On resume, read `.delivery-kit/preferences.json` before using any integration. The `--show` command validates and displays it without writing. If an older setup lacks the profile, collect the six choices together before enabling optional actions.
 
-On handoff or resume, trust recorded QA results for the same target, inputs, environment and coverage. Skip repeat verification of confirmed results. Check only missing or conflicting evidence and areas affected by relevant changes. Preserve mandatory fresh checks, reviews and release gates. Hold unmet gates without repeating verified coverage.
+Use pause-resume to reconcile the checkpoint before any authorized restart.
 
 When the owner requests a preference change, read the existing selections and confirm the requested changes. Keep unspecified values. Switching GitHub off also sets qa_merge off. Re-enabling QA merges requires an explicit Yes. From the target root, run the preferences command again with `--reconfigure` and all six resulting values. Reread with `--show` and follow the resulting profile. Confirm any tracker migration separately and preserve the prior records. A preference update alone updates the profile and can create the Markdown board. Apply any authorized project-local integration configuration changes separately. In particular, skip MCP operations under the new profile when MCP is off, and verify explicitly approved project-local MCP configuration before using it when switched on.

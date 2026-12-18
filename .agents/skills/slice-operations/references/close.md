@@ -1,8 +1,8 @@
 # Handoff, review and closure
 
-Follow [card routing](../../department-delegation/SKILL.md). QA sends PM the verdict with evidence for cards and release notes. Reserve QA loops for full regression after slice completion. Verify builds only at milestone completion. One QA owner records [verification evidence](../../verification-evidence/SKILL.md). Retry only affected checks and dependents. Stop testing at pass or a documented blocker.
+Follow [card routing](../../department-delegation/SKILL.md) for handoff and [verification evidence](../../verification-evidence/SKILL.md) for test timing, reuse and evidence ownership.
 
-Reconcile parent, children and dependencies from the [QA handoff](../../department-delegation/SKILL.md) and recorded changes. Across departments and resumes avoid routine polling, duplicate evidence, tests, review and status reads. Revalidate only evidence affected by changed inputs. Preserve required regression, build, approval and release gates.
+Use [board reconciliation](../../board-reconciliation/SKILL.md) to reconcile parent, children, milestone and dependencies from recorded changes and QA verdicts. Preserve required regression, build, approval and release gates.
 
 One accountable reviewer records the exact target head. After acceptance QA signs off and hands back to the project owner by default. Missing, legacy or disabled settings mean no QA merge or opt-in reminders.
 

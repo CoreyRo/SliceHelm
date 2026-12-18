@@ -2,7 +2,7 @@
 
 During SliceHelm setup, the Coordinator offers three choices for Microsoft GraphRAG. Set up locally now, connect an approved existing backend, or defer. Wait for a choice before configuring or connecting the graph workflow. Follow the project allowlist review, private model configuration, receipt validation, and scoped test query in the [project knowledge guide](KNOWLEDGE.md#guided-local-graphrag-setup). For the full setup choices, see the [installation guide](INSTALL.md#choose-project-knowledge-setup).
 
-GraphRAG helps when questions cross several project notes or need a synthesis. Plain search finds an exact key, phrase, or ruling. The kit exposes its local literal index through a read-only MCP server. Its graph workflow calls a separately configured executable with reviewed project files. The synthetic exercise below uses GraphRAG directly. Use the project knowledge guide for the SliceHelm wrapper and its index receipt.
+The [operational context compiler](CONTEXT.md) is the standard project retrieval route. It uses local SQLite FTS5, explicit dependency relationships and optional [local embeddings](VECTORS.md), independently of the GraphRAG choice. Microsoft GraphRAG remains an optional advanced route for synthesis across large or complex corpora. Plain search finds an exact key, phrase, or ruling. The kit exposes its local context and literal index through a read-only MCP server. Its graph workflow calls a separately configured executable with reviewed project files. The synthetic exercise below uses GraphRAG directly. Use the project knowledge guide for the SliceHelm wrapper and its index receipt.
 
 ## Try GraphRAG on three synthetic notes
 
@@ -51,7 +51,12 @@ graphrag query --root ./graphrag-demo --method global 'What common reporting con
 
 ## Connect the kit's MCP server
 
-Configure a local stdio server in your MCP host. Set the command to `python` and the arguments to `-B`, the absolute path to the kit's `runtime/kit.py`, `mcp`, `--root`, and the absolute path to your approved, initialized project. Reopen the host session if it only loads configuration at startup. Verify that it lists `status`, `packet`, and `search`. Build the project index from reviewed files with the CLI before trying `search`. This server queries the local literal index. Use the separate CLI workflow for graph queries. [Runtime MCP](RUNTIME.md) · [Project knowledge](KNOWLEDGE.md)
+With `mcp=on`, configure a local stdio server in your MCP host. Set the command to `python` and the arguments to `-B`, the absolute path to the kit's `runtime/kit.py`, `mcp`, `--root`, and the absolute path to your approved, initialized project. Reopen the host session if it only loads configuration at startup. Verify that it lists these eleven read-only tools:
+
+- `get_context`, `get_rules`, `get_skill`, `search_knowledge`, `get_dependencies`, `get_changes_since`, `get_evidence` and `get_index_health` for operational context.
+- `status` and `packet` for delivery status and slice records, and `search` for the literal knowledge index.
+
+Use CLI `context sync` to refresh governing Markdown and the additional reviewed context corpus. Build the separate literal index from reviewed files with the CLI before trying `search`. Test the same known-answer context and literal queries through the client and CLI, then check their citations. A stale context index must be synchronized through the CLI or bypassed using the governing Markdown directly. For optional semantic retrieval, set the approved `SLICEHELM_MODEL_DIR` environment variable in the MCP server host configuration after populating vectors through the CLI. Use the separate CLI workflow for GraphRAG queries. With `mcp=off`, use direct CLI operations. [Operational context](CONTEXT.md) · [Runtime MCP](RUNTIME.md) · [Project knowledge](KNOWLEDGE.md)
 
 ## Example custom read-only MCP tool
 

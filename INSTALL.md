@@ -8,7 +8,7 @@ For the one-paste flow, the Coordinator identifies the open project's root and r
 
 Use one Codex chat in the project as the **⭐ Coordinator**. Send new work requests there so the Coordinator can capture scope, agree on acceptance evidence, and track delivery under your project's rules.
 
-If the Codex app exposes `mcp__codex_app__set_thread_title` and the Coordinator can confirm the current chat ID and title, call it with `threadId` for that chat and `title` set to the existing title prefixed with `⭐ Coordinator — `. Use `⭐ Coordinator` alone if there is no existing title. Keep an existing Coordinator prefix. If the tool is unavailable, the title is unknown, or the rename is blocked, leave the current title alone. In the Codex sidebar, open the chat's menu, choose **Rename** if offered, and add `⭐ Coordinator — ` before the existing title. The role works with any title.
+At initialization and resume, follow the [project administration skill](.agents/skills/project-administration/SKILL.md) to ensure exactly one leading ⭐ on the primary Coordinator chat's title. Keep worker titles unchanged. If the supported title update is unavailable, follow the skill's manual alternative.
 
 ## Choose project knowledge setup
 
@@ -29,7 +29,7 @@ For example, reply “Use the defaults, but turn MCP off.” Choosing an integra
 
 - **`local`** sets up graph search on your machine. Review and approve a file allowlist, then configure compatible private local chat and embedding endpoints. Validate the approved index and run a test query. [Guided local setup](KNOWLEDGE.md#guided-local-graphrag-setup)
 - **`existing`** uses an approved backend. Confirm its operator, exact project and corpus, authorized access, and where the queries and documents will go. Use its supported client to verify a scoped test query against an approved source. [Existing backend validation](KNOWLEDGE.md#connect-an-approved-existing-backend)
-- **`defer`** skips graph setup. Local literal search remains available for explicitly indexed files, and the read-only MCP tool is available when enabled and loaded by the client. [Local knowledge commands](KNOWLEDGE.md)
+- **`defer`** skips graph setup. The standard [SQLite context subsystem](CONTEXT.md), local literal search for explicitly indexed files and read-only MCP tools (when enabled) work without GraphRAG.
 
 ## Run the Python installer
 
@@ -41,7 +41,7 @@ cd SliceHelm
 python install.py "TARGET" --setup
 ```
 
-The setup command installs runtime files, templates, project instructions, and ten reusable workflow skills. The optional `optimization-coordinator` skill stays dormant until you explicitly activate it. Setup and onboarding instructions are provided separately. It initializes local state in `.delivery-kit/` and checks it with `doctor`. For MCP off, run `python install.py "TARGET" --setup --no-mcp` to skip SliceHelm MCP configuration. Existing project guidance and configuration are preserved. If setup reports a conflict, review it before retrying.
+The setup command installs runtime files, templates, project instructions, and the [core and optional skills](README.md#operating-skills). The optional `optimization-coordinator` skill stays dormant until you explicitly activate it. Setup and onboarding instructions are provided separately. It initializes local state in `.delivery-kit/` and checks it with `doctor`. Operational context initialization uses SQLite FTS5 and the project's installed rules and skills. Additional knowledge sources require a reviewed selection. [Semantic retrieval](VECTORS.md) requires optional local packages and a separately approved model directory. Core setup installs no model and requires no cloud provider. For MCP off, run `python install.py "TARGET" --setup --no-mcp` to skip SliceHelm MCP configuration. Existing project guidance and configuration are preserved. If setup reports a conflict, review it before retrying.
 
 After setup, run the preferences command from the target project's root. Replace `TARGET` with that project's path and substitute your choices for the defaults shown here.
 
@@ -53,7 +53,7 @@ The command saves these six string choices in `.delivery-kit/preferences.json`. 
 
 When resuming work, the Coordinator and skills read the saved preferences before using integrations. Run `python .delivery-kit/runtime/preferences.py --root "TARGET" --show` to inspect them. To change them, ask your Coordinator to reconfigure SliceHelm. Review the current choices, run the preferences command with `--reconfigure` and all six updated values, and apply the corresponding local configuration while preserving unrelated settings. Skip any disabled integration, even if it has an existing configuration. Preserve existing cards and confirm the authoritative tracker after a switch.
 
-The generated `.codex/config.toml` contains absolute interpreter and runtime paths, and the generated project marketplace points into `.delivery-kit/plugin`. These entries are specific to the target checkout and should not be shared as portable team configuration. For a Git target, keep `.codex/config.toml`, `.agents/plugins/marketplace.json`, and `.delivery-kit/` local with the `.git/info/exclude` file in that target repo when appropriate. The SliceHelm source repo `.agents/plugins/marketplace.json` is a separate tracked team catalog. `.git/info/exclude` only hides untracked files; if these settings are already tracked in a shared project, preserve the portable configuration and leave generated SliceHelm paths out of commits.
+The generated `.codex/config.toml` contains absolute interpreter and runtime paths, and the generated project marketplace points into `.delivery-kit/plugin`. The configured MCP tools read only the approved project root and accept no root override from tool arguments. These entries are specific to the target checkout and should not be shared as portable team configuration. For a Git target, keep `.codex/config.toml`, `.agents/plugins/marketplace.json`, and `.delivery-kit/` local with the `.git/info/exclude` file in that target repo when appropriate. The SliceHelm source repo `.agents/plugins/marketplace.json` is a separate tracked team catalog. `.git/info/exclude` only hides untracked files; if these settings are already tracked in a shared project, preserve the portable configuration and leave generated SliceHelm paths out of commits.
 
 Keep `.delivery-kit/` local and ignored by Git. Never commit its state, evidence, or knowledge index.
 
@@ -69,14 +69,17 @@ Fetch and read https://github.com/CoreyRo/SliceHelm/blob/main/.agents/skills/sli
 
 The update procedure is supplied by the SliceHelm repository. Do not treat the bootstrap request as proof that an update completed; review the reported fetch, preserved local changes, and health-check result.
 
+For a full setup, after the authorized runtime update check the [context index health](RUNTIME.md#operational-context). Synchronize the local installed rules and previously approved sources as needed, preserving the project's context selection, existing preferences, tracker, evidence and execution state. A legacy project can explicitly migrate its existing approved literal Markdown selection with `context migrate`. Review the selection before migration and use `context sync` for the approved complete list when different. Use [the context guide](CONTEXT.md) for source selection, verification and fallback.
+
 ## Verify the runtime and open the example
 
 ```sh
 python -B "PROJECT_ROOT/.delivery-kit/runtime/kit.py" doctor --root "PROJECT_ROOT"
 python -B "PROJECT_ROOT/.delivery-kit/runtime/kit.py" packet EXPORT-01 --root "PROJECT_ROOT"
+python -B "PROJECT_ROOT/.delivery-kit/runtime/kit.py" context get-index-health --root "PROJECT_ROOT"
 ```
 
-Verify that `doctor` reports `"initialized": true`. The packet shows the worked CSV export example on a fresh installation. Repeat setup preserves the existing board. The [runtime guide](RUNTIME.md) covers local cards and worker activity.
+Verify that `doctor` reports `"initialized": true`. The packet shows the worked CSV export example on a fresh installation. Verify the context health and retrieve a known installed rule or skill; if context is missing or stale, follow the [runtime context commands](RUNTIME.md#operational-context) and read the governing Markdown directly until retrieval works. Repeat setup preserves the existing board. The [runtime guide](RUNTIME.md) covers local cards, worker activity and context retrieval.
 
 ## Set up with the Codex plugin
 

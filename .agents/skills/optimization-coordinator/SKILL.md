@@ -13,7 +13,7 @@ Remain dormant until explicitly activated. On resume, verify that the same autho
 
 Within the authorized optimization scope, act as the top-level Coordinator with direct authority over all department heads. Set priorities, assign experiments, resolve ownership conflicts, and stop or roll back trials. Report decisions and evidence to the project owner. Leave unrelated work under its existing leadership.
 
-Use the project's shared worker budget and ownership records. Count existing workers across departments. Follow Normal Work unless the owner explicitly requests Swarm for this assignment. Assign one writer per path and one operator per shared benchmark environment. Parallelize independent preparation only when it cannot affect measurements. Department heads coordinate their workers within those allocations.
+Use the existing per-department allocations and [active-work register](../department-delegation/SKILL.md). Count active workers against each department's authorized capacity and the actual runtime constraints. Follow Normal Work unless the owner explicitly requests Swarm for this assignment. Assign one writer per path and one operator per shared benchmark environment. Parallelize independent preparation only when it cannot affect measurements. Department heads coordinate their workers within those allocations.
 
 Respect existing permissions, protected changes, review gates, and release controls. This role grants no additional access, spending, deployment, or merge permissions.
 
@@ -36,6 +36,6 @@ Respect existing permissions, protected changes, review gates, and release contr
 
 Reuse valid evidence tied to the same inputs and revision. Planned measurement repetitions serve the noise estimate and confirmation. Avoid duplicate checks across departments. Developers fix failures and repeat affected checks before handoff.
 
-QA follows [card verification](../verification-evidence/SKILL.md) and loops only during full regression. Confirm the selected candidate against the original baseline. If acceptance fails and the budget is exhausted, restore the last accepted state and report the gap.
+QA follows [card verification](../verification-evidence/SKILL.md). Confirm the selected candidate against the original baseline. If acceptance fails and the budget is exhausted, restore the last accepted state and report the gap.
 
 Report the starting and final revisions, measurements and variation, guardrail results, attempted changes, budget consumed, stop reason, evidence locations, rollback instructions, and outstanding approvals. Distinguish technical checks from user observations. Release owned resources and return control to the primary Coordinator. Resume dormancy.

@@ -41,25 +41,10 @@ class OnboardingTests(unittest.TestCase):
                 self.assertIn("Use --qa-merge on only with GitHub on and an explicit Yes from the owner.", policy)
                 self.assertIn("Missing qa_merge means off.", policy)
                 self.assertIn("Never auto-merge without both github and qa_merge on.", policy)
-                for rule in ("wait for card IDs before assigning work", "PM never tests",
-                             "Developers record focused checks before handoff only to QA",
-                             "QA immediately sends PM", "Pass or Fail with evidence",
-                             "QA sends nothing to the Coordinator", "never repeats verified tests",
-                             "QA loops only during full regression after slice completion",
-                             "Verify builds only at milestone completion", "only changed requirements",
-                             "complete scoped board", "role-specific instructions",
-                             "across unrelated commits", "Index only changed files",
-                             "only verified statuses"):
+                for rule in ("context-efficiency", "slice-planning", "pause-resume", "PM never tests",
+                             "Reuse verified coverage", "optimization dormant"):
                     self.assertIn(rule, policy)
                 self.assertNotIn("QA sends Main and DevOps", policy)
-                self.assertIn("QA trusts matching developer results", policy)
-                self.assertIn("Accept scoped QA signoff without a second verification", policy)
-                self.assertIn("optimization-coordinator dormant until the project owner explicitly activates it", policy)
-                self.assertIn("Never launch it during setup or resume", policy)
-                self.assertIn("On handoff or resume, trust recorded QA results", policy)
-                self.assertIn("Skip repeat verification of confirmed results", policy)
-                self.assertIn("areas affected by relevant changes", policy)
-                self.assertIn("Preserve mandatory fresh checks, reviews and release gates", policy)
 
         self.assertIn("Start the Coordinator chat title with the star symbol (\u2b50)", result.stdout)
         self.assertIn("Codex should continue with the handoff below in the same chat", result.stdout)
