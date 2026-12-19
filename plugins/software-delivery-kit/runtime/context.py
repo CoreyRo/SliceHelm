@@ -11,6 +11,9 @@ from types import SimpleNamespace
 
 import context_compiler as compiler
 import context_store as store
+import context_decisions
+import context_delta
+import instructions
 import coordination
 import preferences
 from storage import read_state, state_directory
@@ -23,7 +26,10 @@ def string(limit=128):
 TOOLS = {
     "get_context": ("Compile applicable rules, dependencies and cited passages for a task.", {
         "task": string(2000), "role": string(), "budget": {"type": "integer", "minimum": 1, "maximum": 64000},
-        "operation": string(), "scope": string(),
+        "operation": string(), "scope": string(), "retained": string(64),
+        "recipient": string(), "live_receipt": string(64),
+        "delivery": {"type": "string", "enum": ["auto", "full", "compact"], "maxLength": 10},
+        "retrieval": {"type": "string", "enum": ["adaptive", "hybrid", "keyword"], "maxLength": 10},
     }),
     "get_rules": ("Resolve required rules for a role and operation.", {"role": string(), "operation": string()}),
     "get_skill": ("Retrieve a specific procedure by ID.", {"skill_id": string()}),
@@ -33,14 +39,14 @@ TOOLS = {
     "get_evidence": ("Read verification references for one local scope.", {"scope": string()}),
     "get_index_health": ("Check local context freshness and schema.", {}),
 }
-OPTIONAL = {"get_context": {"budget", "operation", "scope"}}
+OPTIONAL = {"get_context": {"budget", "operation", "scope", "retained", "recipient", "live_receipt", "delivery", "retrieval"}}
 MANAGED_SKILLS = (
     "department-delegation", "normal-work", "swarm", "markdown-kanban", "optimization-coordinator",
     "project-administration", "project-knowledge", "slice-operations", "teamstaq-update", "verification-evidence",
     "context-efficiency", "slice-planning", "feedback-intake", "board-reconciliation", "pause-resume", "dev-shutdown", "rule-audit",
     "visual-qa", "ui-consistency", "accessibility", "performance-budget", "build-delivery", "installer-verification", "data-migration", "asset-provenance",
 )
-KERNEL = ("AGENTS.md", "AGENTS.software-delivery-kit.md")
+KERNEL = instructions.FILES
 
 
 def defaults(root):
@@ -102,10 +108,22 @@ def live_context(state, scope):
     checkpoints = state.get("coordination", {}).get("checkpoints", {})
     if not scope:
         return {"heldScopes": [key for key, cp in checkpoints.items() if cp.get("holds")]}
-    rows = coordination.register(state, scope)
+    cards = {c["id"]: c for c in state["issues"]}
+    parent = scope
+    seen = set()
+    while cards.get(parent, {}).get("parentId"):
+        if parent in seen:
+            raise ValueError("Circular card hierarchy.")
+        seen.add(parent)
+        parent = cards[parent]["parentId"]
+    rows = coordination.register(state, parent, [scope] if parent != scope else None)
     cp = checkpoints.get(scope, {})
     result = {"scope": scope, "register": rows, "evidence": evidence(state, scope),
               "checkpoint": {k: cp[k] for k in ("holds", "next", "changes", "blocker", "approval") if k in cp}}
+    ancestors = (seen | {parent}) - {scope}
+    inherited = {k: checkpoints[k]["holds"] for k in sorted(ancestors) if checkpoints.get(k, {}).get("holds")}
+    if inherited:
+        result["checkpoint"]["inheritedHolds"] = inherited
     if scope in state.get("tasks", {}):
         task = state["tasks"][scope]
         result["task"] = {k: task[k] for k in ("id", "title", "acceptance")}
@@ -115,7 +133,7 @@ def live_context(state, scope):
 @lru_cache(maxsize=1)
 def compiler_identity():
     digest = hashlib.sha256()
-    for module in (compiler, store):
+    for module in (compiler, store, context_decisions, instructions):
         digest.update(Path(module.__file__).read_bytes())
     return digest.hexdigest()
 
@@ -126,9 +144,87 @@ def validated_context(result):
     return result
 
 
-def compile_task(db, root, args, model_dir, readonly, features):
+def deliver_context(result, root, role, scope=None, retained=None, features=()):
+    """Only omit an acknowledged, identical kernel. Always cache the full packet."""
+    kernel = [p for p in result["passages"] if p["path"] in KERNEL and p["mandatory"]]
+    if not kernel:
+        return result
+    identity = [str(root.resolve()), role, scope, kernel, sorted(features)]
+    receipt = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+    if retained != receipt:
+        return dict(result, kernelReceipt=receipt)
+    return dict(result, kernelReused=True,
+                passages=[p for p in result["passages"] if p not in kernel])
+
+
+def compact_citations(result):
+    """Use a heading once for each column. Leave nonstandard passages intact."""
+    sources, rows = [], []
+    for passage in result["passages"]:
+        if passage.keys() != {"path", "revision", "start_line", "end_line", "mandatory", "text"}:
+            rows.append(passage)
+            continue
+        source = [passage["path"], passage["revision"]]
+        if source not in sources:
+            sources.append(source)
+        rows.append([sources.index(source), passage["start_line"], passage["end_line"],
+                     passage["mandatory"], passage["text"]])
+    compact = dict(result, sources=sources, passages=rows,
+                   columns="source index (path,revision),start_line,end_line,mandatory,text")
+    return compact if len(json.dumps(compact)) < len(json.dumps(result)) else result
+
+
+def _deliver_live(db, result, identity, ack, readonly, session):
+    # The read-only MCP transport uses a private, bounded in-memory session.
+    # The CLI can reuse its existing local SQLite cache. Never send old values.
+    previous = None
+    if ack:
+        if readonly:
+            previous = session.get(ack) if session is not None else None
+        else:
+            row = db.execute("SELECT value FROM retrieval_cache WHERE key=?", ("live:" + ack,)).fetchone()
+            if row:
+                try:
+                    previous = json.loads(row[0])
+                except (ValueError, TypeError):
+                    pass
+    live = result["live"]
+    payload, receipt = context_delta.deliver(live, previous, identity, ack)
+    saved = json.dumps(live, separators=(",", ":"))
+    if len(saved) <= 262144:
+        if readonly and session is not None:
+            session[receipt] = live
+            while len(session) > 16:
+                session.pop(next(iter(session)))
+        elif not readonly:
+            with db:
+                db.execute("INSERT OR REPLACE INTO retrieval_cache(key,value) VALUES (?,?)",
+                           ("live:" + receipt, saved))
+                db.execute("DELETE FROM retrieval_cache WHERE rowid NOT IN "
+                           "(SELECT rowid FROM retrieval_cache ORDER BY rowid DESC LIMIT 64)")
+    out = dict(result, liveReceipt=receipt)
+    if "base" in payload:
+        del out["live"]
+        out["liveDelta"] = payload
+    return out
+
+
+def compile_task(db, root, args, model_dir, readonly, features, session=None):
+    args = dict(args)
+    retained = args.pop("retained", None)
+    delivery = args.pop("delivery", "auto")
+    strategy = args.get("retrieval", "adaptive")
+    if delivery not in ("auto", "full", "compact") or strategy not in ("adaptive", "hybrid", "keyword"):
+        raise ValueError("Unknown delivery or retrieval setting.")
+    scope, role, op = args.get("scope"), args["role"], args.get("operation", "")
+    recipient, ack = args.pop("recipient", None), args.pop("live_receipt", None)
+    if (ack and not recipient) or (recipient and not scope):
+        raise ValueError("Live receipts require a recipient and scope.")
     start = time.perf_counter()
-    live = live_context(read_state(root), args.get("scope"))
+    state = read_state(root)
+    live = live_context(state, scope)
+    if strategy == "keyword" or (strategy == "adaptive" and model_dir and not compiler.use_vectors(db, args["task"])):
+        model_dir = None
     model = None
     if model_dir:
         import context_vectors as vectors
@@ -152,18 +248,33 @@ def compile_task(db, root, args, model_dir, readonly, features):
         result["ranking"] = ("hybrid" if ranked else "fts5") if {"knowledge", "context"} <= features else "mandatory"
     validated_context(result)
     result["cacheHit"] = bool(cached)
+    # Cache only complete packets. Apply fresh state decisions even on cache hits.
+    complete = result
+    result = instructions.resolve(result, root)
+    if result is not complete:
+        result["estimatedTokens"] -= sum(compiler.estimate(p["text"]) for p in complete["passages"]) - sum(
+            compiler.estimate(p["text"]) for p in result["passages"])
+    if (delivery != "full" and scope and scope not in state.get("tasks", {})
+            and context_decisions.verified_sources(db, root, role, op)):
+        result = context_decisions.prepare(result, state, scope, role, op, features)
     metric = {"estimatedTokens": result["estimatedTokens"], "cacheHit": bool(cached),
               "latencyMs": round((time.perf_counter() - start) * 1000, 3),
               "mandatoryCount": len(result["mandatoryIds"]), "ranking": result["ranking"]}
     if not readonly:
         with db:
             if not cached and (not model or result["ranking"] == "hybrid"):
-                db.execute("INSERT OR REPLACE INTO retrieval_cache(key,value) VALUES (?,?)", (key, json.dumps(result)))
+                db.execute("INSERT OR REPLACE INTO retrieval_cache(key,value) VALUES (?,?)", (key, json.dumps(complete)))
                 db.execute("DELETE FROM retrieval_cache WHERE rowid NOT IN "
                            "(SELECT rowid FROM retrieval_cache ORDER BY rowid DESC LIMIT 64)")
             db.execute("INSERT INTO metrics(data) VALUES (?)", (json.dumps(metric),))
             db.execute("DELETE FROM metrics WHERE rowid NOT IN (SELECT rowid FROM metrics ORDER BY rowid DESC LIMIT 500)")
-    return result
+    if delivery == "full" or result.get("decision", {}).get("blocked"):
+        return result
+    out = deliver_context(result, root, role, scope, retained, features)
+    if recipient:
+        identity = [str(root.resolve()), scope, role, sorted(features), recipient]
+        out = _deliver_live(db, out, identity, ack, readonly, session)
+    return compact_citations(out) if delivery == "compact" else out
 
 
 def verify_mode_sources(db, root, features):
@@ -188,8 +299,10 @@ def verify_mode_sources(db, root, features):
                          "Read the governing Markdown and reconcile local edits before mode filtering.")
 
 
-def query(root, name, args, *, readonly=True, model_dir=None):
+def query(root, name, args, *, readonly=True, model_dir=None, session=None):
     features = preferences.enabled_features(root)
+    if args.get("retrieval") == "keyword":
+        model_dir = None
     if not {"knowledge", "context"} <= features:
         model_dir = None
         if name == "search_knowledge":
@@ -215,7 +328,7 @@ def query(root, name, args, *, readonly=True, model_dir=None):
         if name in ("get_context", "get_rules") and not any(name in indexed(db) for name in KERNEL):
             raise ValueError("Missing project kernel. Read governing Markdown directly.")
         if name == "get_rules":
-            return validated_context(compiler.rules(db, args["role"], args["operation"], features))
+            return instructions.resolve(validated_context(compiler.rules(db, args["role"], args["operation"], features)), root)
         if name == "get_skill":
             return compiler.skill(db, args["skill_id"], features)
         if name == "get_dependencies":
@@ -236,7 +349,7 @@ def query(root, name, args, *, readonly=True, model_dir=None):
                 if passage not in results:
                     results.append(passage)
             return results
-        return compile_task(db, root, args, model_dir, readonly, features)
+        return compile_task(db, root, args, model_dir, readonly, features, session)
 
 
 def run(root, argv):
@@ -281,5 +394,5 @@ def run(root, argv):
     else:
         result = query(root, action.replace("-", "_"), {k:v for k,v in args.items() if v is not None},
                        readonly=False, model_dir=model)
-    print(json.dumps(result, ensure_ascii=True))
+    print(json.dumps(result, ensure_ascii=True, separators=(",", ":")))
     return 0

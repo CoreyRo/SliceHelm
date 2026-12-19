@@ -90,6 +90,10 @@ Use [delivery procedures](02-Delivery.md) for intake, QA, review and handoff. QA
 
 ## Local context and recovery
 
+**Bringing an existing project?** TeamStaq keeps your instructions and checks for conflicting settings. [Review the rules and recovery commands](INSTALL.md#existing-project-instructions) before handing off work.
+
+Returning workers can reuse verified instructions and receive only changed board rows. Full Studio can shorten selected handoffs when the managed rules match and the card passes preflight. [Delivery options and recovery](CONTEXT.md#delivery-options) explain when full instructions return.
+
 TeamStaq keeps mandatory rules in AGENTS.md, loads procedures from skills when needed and keeps changing project state in local records. The [context compiler](CONTEXT.md) combines the kernel, triggered rules, ranked passages and scoped live work. Markdown stays authoritative. SQLite FTS5 handles ordinary retrieval without a server, model download or cloud account.
 
 For Orchestrator, see the [owner-ready task walkthrough](RUNTIME.md#owner-ready-tasks). For Full Studio, try this request from your project root.

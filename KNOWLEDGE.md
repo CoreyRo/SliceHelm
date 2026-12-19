@@ -23,6 +23,14 @@ The index command takes the complete reviewed file list each time. It checks siz
 
 Search is case-insensitive and literal. Results include a relative source path, one-based line number, bounded excerpt, and Markdown heading when available. Stale or deleted files are omitted. Use status to identify entries to refresh. Impact accepts explicit changed paths, including deleted paths, and suggests where to look based on literal filename mentions in indexed sources. It can miss dependencies expressed through aliases, types, or runtime configuration. Confirm affected callers and tests in the project.
 
+For an exact Python declaration, include the relevant `.py` files in the reviewed literal index and use `knowledge symbol`. For example:
+
+```sh
+python kit.py knowledge --root ./project symbol Exporter.export --limit 5
+```
+
+The lookup uses Python AST parsing without executing source. It identifies classes, functions and async functions, with dotted lexical qualification for methods and nested declarations. An unqualified identifier matches exact declaration names, including multiple scopes; a dotted identifier matches its exact lexical name. Results are case-sensitive and carry the project-relative path, declaration line range, bounded excerpt line range, kind, qualified name and source revision hash. It skips syntax-invalid and stale files, uses the same approved source scope and does not resolve imports, aliases, assignments or dynamic symbols. Read the cited source for the full implementation when needed.
+
 With `mcp=on` and the MCP configuration loaded by your client, the bound project's read-only MCP server exposes both literal `search` and the operational context tools described in [operational context](CONTEXT.md). With `mcp=off`, use the CLI. Context updates, literal indexing and GraphRAG commands run from the CLI. Check retrieved claims and citations against the current source files.
 
 ## Maintenance and recovery

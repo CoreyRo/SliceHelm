@@ -55,6 +55,53 @@ class ProjectContextTests(unittest.TestCase):
                        check=True, capture_output=True)
         self.assertEqual(board.read_text(encoding="utf8").count("Milestone: [Milestone ID]"), 2)
 
+    def test_instruction_precedence_recovery_and_gates(self):
+        override = self.root / "AGENTS.override.md"
+        owner = self.root / "AGENTS.md"
+        owner.write_bytes(self.override + b"TeamStaq report language = English\n")
+        override.write_bytes(b"TeamStaq report language = French\nKeep game decisions.\n")
+        self.cli("context", "sync")
+        audit = self.cli("instructions", "reconcile", "--apply")
+        self.assertEqual(len(audit["omitted"]), 1)
+        args = ["context", "get-context", "--role", "developer", "--task", "design"]
+        first = self.cli(*args)
+        self.assertIn("French", str(first["passages"]))
+        self.assertIn("Never publish a preview", str(first["passages"]))
+        self.assertNotIn("language = English", str(first["passages"]))
+        override.write_bytes(b"TeamStaq report language = German\n")
+        changed = self.cli(*args, "--retained", first["kernelReceipt"])
+        self.assertNotIn("kernelReused", changed)
+        self.assertIn("German", str(changed["passages"]))
+        self.cli("instructions", "restore", "--snapshot", audit["snapshot"], "--apply")
+        self.assertIn("French", override.read_text())
+        self.cli("instructions", "verify", "--snapshot", audit["snapshot"])
+        override.write_text("qa_merge=on\nqa_merge=off\n")
+        self.assertTrue(self.cli("instructions", "audit")["review"])
+        self.assertIn("Conflicting", self.cli(*args, success=False))
+
+    def test_retained_kernel_is_scoped_and_cache_stays_complete(self):
+        args = ["context", "get-context", "--task", "Check export", "--operation", "inspect",
+                "--scope", "EXPORT-01", "--role", "qa"]
+        first = self.cli(*args)
+        ack = ["--retained", first["kernelReceipt"]]
+        reuse = self.cli(*args, *ack)
+        self.assertTrue(reuse["kernelReused"])
+        self.assertEqual(first["mandatoryIds"], reuse["mandatoryIds"])
+        self.assertEqual([p for p in first["passages"] if p["path"] not in
+                          ("AGENTS.md", "AGENTS.software-delivery-kit.md")], reuse["passages"])
+        self.assertEqual(first["passages"], self.cli(*args)["passages"])
+        self.assertNotIn("kernelReused", self.cli(*args[:-1], "developer", *ack))
+        self.assertNotIn("kernelReused", self.cli(*args[:-4], "--role", "qa", *ack))
+        self.cli("coordination", "checkpoint", "EXPORT-01", "--scope", "orders", "--next", "wait",
+                 "--hold", "stop")
+        self.assertEqual(self.cli(*args, *ack)["live"]["checkpoint"]["holds"], ["stop"])
+        with (self.root / "AGENTS.md").open("a", encoding="utf8") as stream:
+            stream.write("\nNew mandatory constraint.\n")
+        self.cli("context", "sync")
+        changed = self.cli(*args, *ack)
+        self.assertNotEqual(first["kernelReceipt"], changed["kernelReceipt"])
+        self.assertIn("New mandatory constraint", str(changed["passages"]))
+
     def test_real_mcp_routes_and_cache(self):
         health = self.cli("context", "get-index-health")
         self.assertEqual(health["status"], "ready")

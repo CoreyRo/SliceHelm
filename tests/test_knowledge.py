@@ -79,6 +79,41 @@ class KnowledgeTests(unittest.TestCase):
         self.assertEqual(1, knowledge.build_index(self.root, ["orders.md", "notes.md"])["reused"])
         self.assertEqual(1, knowledge.build_index(self.root, ["notes.md"])["removed"])
 
+    def test_symbol_search_exact_qualified_declarations_and_bounds(self):
+        self.write("module.py", "raise RuntimeError('must never execute')\n"
+                   "class Exporter:\n"
+                   "    async def export(self):\n"
+                   "        def nested():\n"
+                   "            pass\n"
+                   "        return nested\n"
+                   "def export_extra():\n"
+                   "    pass\n"
+                   "def export():\n" + "    # long body\n" * 20 + "    pass\n")
+        self.write("unreviewed.py", "def export(): pass")
+        self.write("broken.py", "def export(:")
+        self.write("notes.md", "def export(): pass")
+        knowledge.build_index(self.root, ["module.py", "broken.py", "notes.md"])
+        [method] = knowledge.symbol(self.root, "Exporter.export")
+        self.assertEqual(("module.py", "Exporter.export", "async-function", 3, 6),
+                         tuple(method[key] for key in ("path", "symbol", "kind", "line", "declaration_end_line")))
+        self.assertEqual("Exporter.export.nested", knowledge.symbol(self.root, "Exporter.export.nested")[0]["symbol"])
+        matches = knowledge.symbol(self.root, "export")
+        self.assertEqual(["Exporter.export", "export"], [item["symbol"] for item in matches])
+        self.assertLessEqual(len(matches[1]["text"].splitlines()), 8)
+        self.assertLessEqual(len(matches[1]["text"]), knowledge.MAX_QUERY + 120)
+        self.assertEqual([], knowledge.symbol(self.root, "Export"))
+        self.assertEqual([], knowledge.symbol(self.root, "exp"))
+        with patch("builtins.print") as output:
+            self.assertEqual(0, knowledge.run(self.root, ["symbol", "export", "--limit", "1"]))
+            self.assertEqual([method], json.loads(output.call_args.args[0]))
+        for name in ("export()", "Exporter.", ".export"):
+            with self.assertRaises(ValueError):
+                knowledge.symbol(self.root, name)
+        self.write("module.py", "def export(): pass")
+        self.assertEqual([], knowledge.symbol(self.root, "export"))
+        knowledge.build_index(self.root, ["module.py"])
+        self.assertEqual(1, knowledge.symbol(self.root, "export")[0]["line"])
+
     def test_impact_and_project_boundary(self):
         knowledge.build_index(self.root, ["notes.md"])
         [match] = knowledge.impact(self.root, ["orders.md"])["orders.md"]["references"]

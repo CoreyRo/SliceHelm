@@ -82,6 +82,12 @@ The four-task fixture on Windows used the same Markdown and expected answers for
 
 All three returned 100% of required rules and relevant documents on this fixture with no stale passages. The keyword filter was tuned using this fixture. Validate on independent project queries before generalizing. Adding semantic ranking increased token use and latency here, so the default remains FTS5. The optional test used BGE-small-en-v1.5 revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a`. A separate installed-project run indexed 50 embeddings and reused every embedding on repeat. Actual task accuracy, total session usage and billed cost were unavailable.
 
+## Reusing project rules
+
+After a full `get_context` response, the same worker can supply `kernelReceipt` as `retained` (CLI `--retained`) while the exact project instructions remain visible. Never transfer receipts between chats. Omit after compaction, restart or uncertainty. A match returns `kernelReused` and omits only the unchanged mandatory root and companion passages. Keep applying them. Project, role, scope or rule changes restore full delivery. Live holds, task procedures and dependencies still arrive. Budgets and metrics describe the full compiled context. The receipt cannot prove a chat retained its text.
+
+The first reuse trial met the 10% target within a two-trial budget. On the six login stages, two runs returned 5,104 new passage tokens versus 6,637 with fresh chats. The coordinator returns for closure and the developer returns twice. QA starts fresh. One compact JSON measurement including receipt arguments fell from 10,537 to 8,378 tokens. Receipt token lengths vary with project paths. This excludes host framing and billing. Omit `retained` to restore full delivery.
+
 ## Login workflow trials
 
 The [six-stage fixture](scripts/benchmark_login.py) held the roles, tasks and required documents fixed. We stopped at the first 40% reduction in passage tokens within a four-trial budget.
@@ -97,3 +103,11 @@ Counts use `o200k_base`. Compact JSON counts each complete compiler result seria
 For procedures under `.agents/skills`, supply the operation, declare dependencies with `requires` or explicitly name the skill. Use `get_skill` for direct lookup. A general keyword search can miss an unnamed procedure. Check role and trigger applicability before treating one rule as superseding another. Optional passages with missing dependencies are omitted.
 
 Keep the routing and wording changes independently reversible. If a required passage disappears, restore the affected procedure and regenerate the plugin copies. For missing routes, compare against the prior compiler with the same fixture. The login test checks passage contents and selected obligations. It cannot establish that an agent will follow every rule.
+
+## Delivery options
+
+Default delivery checks current scoped state on each request. Supported Full Studio handoffs can substitute a short decision for verified stock procedures. Edited sources or missing prerequisites keep the longer guidance. Treat a blocked decision as a stop. No decision grants approval, changes a card or replaces review.
+
+Use `--delivery full` to recover original passages and live state. Use `--delivery compact` for clients that decode the returned citation columns and source table. Retrieval options are described in [local vectors](VECTORS.md).
+
+For a scoped request, set `--recipient` to a stable worker identifier. Keep the complete live snapshot and its liveReceipt together. Only clients that can reconstruct snapshots should pass `--live-receipt` (MCP live_receipt) next time. If live is present replace the snapshot. For liveDelta call `context_delta.restore(previous, liveDelta, identity, previousReceipt, liveReceipt)` with identity equal to [resolved project path, scope, role, sorted enabled features, recipient]. Save only after verification. A missing base, changed chat, failed reconstruction or lost context requires a full request without receipts. The checkpoint is current on every delta. MCP snapshots last only for the server session.

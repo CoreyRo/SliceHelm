@@ -118,7 +118,8 @@ def install(source, target, *, dry_run, files=None):
             print(f"Created: {relative}")
 
 
-RUNTIME = ("build_cache", "context", "context_store", "context_compiler", "context_vectors", "coordination", "dashboard", "evidence", "handoff", "integrations", "kit", "knowledge", "preferences",
+DELIVERY_MODULES = ("context_decisions", "context_delta")
+RUNTIME = (*DELIVERY_MODULES, "instructions", "build_cache", "context", "context_store", "context_compiler", "context_vectors", "coordination", "dashboard", "evidence", "handoff", "integrations", "kit", "knowledge", "preferences",
            "storage", "workflow")
 PROJECT_KIT = Path(".delivery-kit")
 PREFERENCES_SCRIPT = PROJECT_KIT / "runtime" / "preferences.py"
@@ -187,13 +188,19 @@ def _workflow_paths():
     for name in (*WORKFLOW_SKILLS, *OPTIONAL_SKILLS):
         for root in (Path(".agents"), PROJECT_KIT / "plugin"):
             yield root / "skills" / name / "SKILL.md"
-    for name in ("coordination", "context", "context_store", "context_compiler", "context_vectors"):
+    for name in (*DELIVERY_MODULES, "coordination", "context", "context_store", "context_compiler", "context_vectors"):
         yield PROJECT_KIT / "runtime" / f"{name}.py"
 
 
 def _validate_workflow(payload):
     # Older releases have none of this group. Never silently drop a partial upgrade.
     expected = set(_workflow_paths())
+    additions = {PROJECT_KIT / "runtime" / f"{name}.py" for name in DELIVERY_MODULES}
+    runtime = payload.get(PROJECT_KIT / "runtime/context.py", b"")
+    if b"import instructions" in runtime:
+        expected.add(PROJECT_KIT / "runtime/instructions.py")
+    if not additions.intersection(payload) and not any(name.encode() in runtime for name in DELIVERY_MODULES):
+        expected -= additions
     if (expected.intersection(payload) or b"context-efficiency" in payload.get(INSTRUCTIONS, b"")
             or b'"coordination"' in payload.get(PROJECT_KIT / "runtime/kit.py", b"")):
         missing = expected.difference(payload)
@@ -403,6 +410,16 @@ def bootstrap(target, *, commit, checksum, dry_run):
         _setup(source, target, files={path: path for path in payload}, runtime=runtime, dry_run=dry_run)
 
 
+def audit_instructions(runtime, target):
+    result = subprocess.run([sys.executable, *_runtime_args(runtime, target, "instructions"), "audit"],
+                            capture_output=True, timeout=30)
+    if result.returncode:
+        raise InstallError("Cannot audit project instructions. Check paths and preferences.")
+    plan = json.loads(result.stdout)
+    print(f"Instruction audit: {len(plan['omitted'])} superseded preferences, {len(plan['review'])} conflicts. "
+          "Run kit.py instructions explain for details.")
+
+
 def setup_local(source, target, *, dry_run, no_mcp=False):
     plugins = [
         path for path in (Path("plugins/teamstaq"), Path("plugins/software-delivery-kit"))
@@ -447,6 +464,10 @@ def _setup(source, target, *, files, runtime, dry_run, no_mcp=False):
         raise InstallError("Installed TeamStaq runtime did not verify initialization.")
     for path, original, updated in config_changes:
         _replace_config(path, original, updated)
+    audit = json.loads(doctor.stdout).get("instructions")
+    if audit:
+        print(f"Instruction audit: {audit['omitted']} superseded preferences, {audit['review']} conflicts. "
+              "Run kit.py instructions explain for details.")
     if no_mcp:
         print("TeamStaq runtime is ready. Project MCP configuration was skipped.")
     else:

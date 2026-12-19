@@ -130,3 +130,33 @@ Open a new Codex session in the intended project and ask Codex to use the `deliv
 Copy the kit's [project instructions](AGENTS.md) if your project needs them. If guidance already exists, integrate the relevant parts by hand. For project-local skill discovery, copy the skill folders you need from [.agents/skills](.agents/skills) into the same relative directory in your project. Keep each folder name and `SKILL.md` intact. Review existing files before making changes. Use the [templates](Templates) directly or copy the ones you need, updating relative links if you move the guides.
 
 Open a fresh Codex session at your project root. Use the skill picker or your client's skill listing to look for `slice-operations` and `verification-evidence`. Ask Codex to summarize the project instructions it loaded. Review the project with your client's trust controls if prompted. Existing instructions and `AGENTS.override.md` can change discovery and precedence. [Codex skills guide](https://developers.openai.com/codex/skills/) · [Codex project instructions guide](https://developers.openai.com/codex/guides/agents-md/)
+
+## Existing project instructions
+
+Setup preserves a custom AGENTS.md and puts managed guidance in AGENTS.software-delivery-kit.md. Upgrade compares your files with both the previous release and the incoming release. It stops on edits to managed files. Keep your own preferences in AGENTS.override.md. Hosts that load only the override need a reminder there to follow AGENTS.md and the companion too.
+
+From the project root, use the installed CLI.
+
+```sh
+python .delivery-kit/runtime/kit.py instructions audit
+python .delivery-kit/runtime/kit.py instructions explain
+python .delivery-kit/runtime/kit.py instructions reconcile --apply
+python .delivery-kit/runtime/kit.py instructions verify --snapshot SAVED_ID
+python .delivery-kit/runtime/kit.py instructions restore --snapshot SAVED_ID
+python .delivery-kit/runtime/kit.py instructions restore --snapshot SAVED_ID --apply
+python .delivery-kit/runtime/kit.py context sync
+```
+
+Setup and upgrade preview audit existing files. Verify again after preference changes. Reconcile previews by default. Apply saves a private content-addressed snapshot in .delivery-kit. Use its printed ID for drift checks or recovery. Restore backs up current instructions before replacing saved files. It leaves later additions in place. Review those separately. Keep backups private.
+
+The context compiler resolves complete standalone declarations in this order, AGENTS.override.md, AGENTS.md, then the companion. Examples follow.
+
+```text
+TeamStaq report language = English
+TeamStaq report format = concise
+TeamStaq test command = python -m unittest
+```
+
+Only the winning preference reaches get_context and get_rules. Commands are never executed by reconciliation. Conflicting declarations in one file and contradictory standalone github, mcp, dashboard or qa_merge on/off assignments require review. Settings and approvals still govern. Verify exits nonzero on conflict, missing instructions or drift from a supplied snapshot.
+
+Free-form prose stays intact. Check it manually for conflicting instructions, especially inherited administrative procedures. Preserve project design decisions, holds and stricter safety requirements. Ask the owner about unresolved conflicts before affected work. Search results and historical decisions never grant authority.
