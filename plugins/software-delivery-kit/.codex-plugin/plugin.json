@@ -1,13 +1,13 @@
 {
   "name": "teamstaq",
   "version": "1.4.0",
-  "description": "Choose Full Studio, Orchestrator or Custom to manage software delivery in Codex.",
+  "description": "Coordinate AI coding agents in OpenAI Codex with Kanban planning, focused testing, QA evidence and release preparation for software and game projects.",
   "homepage": "https://github.com/CoreyRo/TeamStaq",
   "repository": "https://github.com/CoreyRo/TeamStaq",
   "skills": "./skills/",
   "interface": {
     "displayName": "TeamStaq",
-    "shortDescription": "Choose a software delivery workflow.",
+    "shortDescription": "Coordinate coding agents, Kanban and QA.",
     "defaultPrompt": "Set up TeamStaq in this project, make this chat the primary Coordinator, and ask for Full Studio, Orchestrator or Custom, my selected features and integration choices including Microsoft GraphRAG."
   }
 }
