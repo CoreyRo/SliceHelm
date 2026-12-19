@@ -7,7 +7,7 @@ import sqlite3
 import stat
 from collections import defaultdict, deque
 
-from knowledge import MAX_BYTES, MAX_FILES, checked_path, fingerprint, root_path, source_exclusion
+from knowledge import MAX_BYTES, MAX_FILES, check_budget, index_limits, checked_path, fingerprint, root_path, source_exclusion, source_identity
 from storage import prepare_state_directory, state_directory
 
 
@@ -107,6 +107,9 @@ def approved_path(base, candidate):
     path = checked_path(base, candidate)
     relative = path.relative_to(base)
     parts = relative.parts
+    if (parts[:2] == (".delivery-kit", "adopted") and len(parts) == 3
+            and re.fullmatch(r"[0-9a-f]{64}\.txt", parts[2])):
+        return path
     if parts[:2] == (".agents", "skills") and len(parts) >= 4 and path.suffix.casefold() == ".md":
         # The explicit documentation exception does not waive the remaining source filters.
         scope = relative.__class__(*parts[2:])
@@ -127,7 +130,9 @@ def file_stamp(info):
 
 
 def source_stamp(path):
-    return json.dumps(file_stamp(path.lstat()))
+    info = path.lstat()
+    file_stamp(info)
+    return json.dumps(source_identity(path, info))
 
 
 def read_source(path):
@@ -313,30 +318,49 @@ def index_metadata(db, document_id, meta):
                    [(key, target, kind) for target, kind in meta["relationships"]])
 
 
-def sync(db, root, paths):
+def governed_paths(db):
+    """Verify every rule, routed procedure and possible required dependency."""
+    return {row[0] for row in db.execute("""
+        SELECT path FROM documents
+        WHERE id IN (SELECT document_id FROM rules UNION SELECT document_id FROM skills)
+           OR key IN (SELECT target FROM relationships WHERE kind='requires')
+           OR path = '.agents/skills/slice-operations/references/close.md'
+    """)}
+
+
+def sync(db, root, paths, *, verify_all=True):
     """Replace the reviewed allowlist transactionally, retaining unchanged passage identities."""
     base = root_path(root)
     paths = list(paths)
     if len(paths) > MAX_FILES:
         raise ValueError(f"Supply at most {MAX_FILES} reviewed files.")
     current = {}
+    limits = index_limits(base)
+    total = 0
     for candidate in paths:
         path = approved_path(base, candidate)
         if path.exists():
             stamp = source_stamp(path)
-            contents = read_source(path)
-            if stamp != source_stamp(path):
-                raise ValueError("Context source changed during synchronization.")
-            current[path.relative_to(base).as_posix()] = (contents, stamp)
+            size = path.stat().st_size
+            total += size
+            check_budget(limits, len(paths), size, total)
+            current[path.relative_to(base).as_posix()] = (path, stamp)
     changed = reused = 0
     with db:
         db.execute("BEGIN IMMEDIATE")
         old = {row["path"]: row for row in db.execute("SELECT * FROM documents")}
+        governed = set() if verify_all else governed_paths(db)
         removed = old.keys() - current.keys()
         db.executemany("DELETE FROM documents WHERE id=?", [(old[path]["id"],) for path in removed])
-        for relative, (text, stamp) in current.items():
-            digest = fingerprint(text)
+        for relative, (path, stamp) in current.items():
             existing = old.get(relative)
+            if not verify_all and relative not in governed and existing and existing["stamp"] == stamp:
+                reused += 1
+                continue
+            text = read_source(path)
+            if stamp != source_stamp(path):
+                raise ValueError("Context source changed during synchronization.")
+            digest = fingerprint(text)
             if existing and existing["hash"] == digest and existing["stamp"] is not None:
                 if existing["stamp"] != stamp:
                     db.execute("UPDATE documents SET stamp=? WHERE id=?", (stamp, existing["id"]))

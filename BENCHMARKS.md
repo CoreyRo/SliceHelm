@@ -6,12 +6,12 @@
 
 Imagine a nontechnical project manager asking Astra to plan features, make cards, implement them, test the result and prepare release notes. In plain chat, the user brings the backlog, decisions and test results into each session by hand. There are no standing project instructions, MCP tools, retrieval system or agent workflow. With TeamStaq Full Studio the same user requests the same deliverables and uses returning workers, scoped retrieval and verified handoffs.
 
-The optimized scenario budgets **4,147 instruction passage tokens per task**, extrapolating one [synthetic six-stage workflow](#measured-instruction-reuse) to each task. This is the only measured input. All other budgets are estimates, including how much rework, duplicate QA and context sharing TeamStaq prevents. We held implementation costs equal. Neither project was run end to end. Tool metadata, machine time and billing are outside this comparison.
+The optimized scenario budgets **4,126 instruction passage tokens per task**, extrapolating one [synthetic six-stage workflow](#measured-instruction-reuse) to each task. This is the only measured input. All other budgets are estimates, including how much rework, duplicate QA and context sharing TeamStaq prevents. We held implementation costs equal. Neither project was run end to end. Tool metadata, machine time and billing are outside this comparison.
 
 | Estimated project totals | Casual user in plain Astra | Optimized TeamStaq | Tokens saved |
 | --- | ---: | ---: | ---: |
-| Mature app · 100 tasks | 5,200,000 | 3,634,700 | **1,565,300 (30.1%)** |
-| Large game · 250 tasks | 19,200,000 | 11,786,750 | **7,413,250 (38.6%)** |
+| Mature app · 100 tasks | 5,200,000 | 3,632,600 | **1,567,400 (30.1%)** |
+| Large game · 250 tasks | 19,200,000 | 11,781,500 | **7,418,500 (38.6%)** |
 
 ### Mature application · 100 tasks
 
@@ -22,14 +22,14 @@ An existing web and mobile application spans authentication, messaging, notifica
 | Planning and backlog management | 180,000 | 110,000 |
 | Project context retrieval | 650,000 | 220,000 |
 | Implementation | 2,000,000 | 2,000,000 |
-| Workflow instructions | 0 | 414,700 |
+| Workflow instructions | 0 | 412,600 |
 | Repeated explanations | 350,000 | 70,000 |
 | Forgotten requirements and rework | 480,000 | 180,000 |
 | QA and regression testing | 650,000 | 390,000 |
 | Duplicate verification | 280,000 | 40,000 |
 | Cross-session recovery | 420,000 | 90,000 |
 | Documentation and release management | 190,000 | 120,000 |
-| **Projected total** | 5,200,000 | 3,634,700 |
+| **Projected total** | 5,200,000 | 3,632,600 |
 
 ### Large game · 250 tasks
 
@@ -40,7 +40,7 @@ A Unity team develops combat, inventory, crafting, AI, progression, saves, UI an
 | Architecture and planning | 600,000 | 350,000 |
 | Codebase and project knowledge | 2,800,000 | 850,000 |
 | Gameplay implementation | 6,000,000 | 6,000,000 |
-| Workflow instructions | 0 | 1,036,750 |
+| Workflow instructions | 0 | 1,031,500 |
 | Repeated context and explanations | 1,800,000 | 300,000 |
 | Cross-system integration fixes | 1,500,000 | 850,000 |
 | Forgotten decisions and rework | 1,200,000 | 350,000 |
@@ -48,7 +48,7 @@ A Unity team develops combat, inventory, crafting, AI, progression, saves, UI an
 | Duplicate testing and builds | 1,100,000 | 150,000 |
 | Session recovery and handoffs | 1,400,000 | 250,000 |
 | Documentation and release management | 400,000 | 250,000 |
-| **Projected total** | 19,200,000 | 11,786,750 |
+| **Projected total** | 19,200,000 | 11,781,500 |
 
 ### Accuracy, follow-up prompts and continuity
 
@@ -73,13 +73,13 @@ These are consequences of assumed budgets, **not measured accuracy or typical us
 
 ### When does the extra work pay off?
 
-The tables assume 19,800 tokens of avoided work per application task and 33,800 per game task before instruction overhead. Subtract the instruction cost from the work avoided. For example, avoiding 3,000 tokens while adding 4,147 costs **1,147 extra tokens**.
+The tables assume 19,800 tokens of avoided work per application task and 33,800 per game task before instruction overhead. Subtract the instruction cost from the work avoided. For example, avoiding 3,000 tokens while adding 4,126 costs **1,126 extra tokens**.
 
 | Instruction delivery per modeled task | Passage tokens | Application savings | Game savings |
 | --- | ---: | ---: | ---: |
-| Fresh workers | 7,894 | 22.9% | 33.7% |
-| Returning workers | 5,971 | 26.6% | 36.2% |
-| Returning workers with eligible decisions | 4,147 | 30.1% | 38.6% |
+| Fresh workers | 7,852 | 23.0% | 33.8% |
+| Returning workers | 5,950 | 26.6% | 36.3% |
+| Returning workers with eligible decisions | 4,126 | 30.1% | 38.6% |
 
 If only half the assumed work is avoided, even the high-reuse case drops to **11.1%** for the application and **16.6%** for the game. The two benchmark reductions above cannot be added together.
 
@@ -89,13 +89,13 @@ In a six-stage synthetic workflow, the current TeamStaq compiler delivered **47.
 
 | Stage | Fresh workers | Returning workers | Returning workers with eligible decisions |
 | --- | ---: | ---: | ---: |
-| Planning | 880 | 880 | 880 |
-| Design | 924 | 924 | 924 |
-| Implementation | 813 | 172 | 172 |
-| Smoke handoff | 1,619 | 978 | 348 |
-| QA review | 1,725 | 1,725 | 1,108 |
-| Closure | 1,933 | 1,292 | 715 |
-| **Total** | **7,894** | **5,971** | **4,147** |
+| Planning | 873 | 873 | 873 |
+| Design | 917 | 917 | 917 |
+| Implementation | 806 | 172 | 172 |
+| Smoke handoff | 1,612 | 978 | 348 |
+| QA review | 1,718 | 1,718 | 1,101 |
+| Closure | 1,926 | 1,292 | 715 |
+| **Total** | **7,852** | **5,950** | **4,126** |
 
 Run `python -B scripts/benchmark_login.py` with `tiktoken` installed to reproduce all three columns. The [fixture](scripts/benchmark_login.py) uses synthetic card states and passing evidence for closure. The same developer handled design through smoke, the coordinator returned for closure and QA started fresh. Counts cover passage bodies only, tokenized with `o200k_base`. They exclude board data, receipts, tool framing, code generation and replies. Edited procedures or missing evidence can require longer guidance.
 

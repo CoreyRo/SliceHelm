@@ -23,13 +23,13 @@ Required for this workflow are written scope, observable acceptance, accountable
 
 ## Establish the baseline
 
-For a new project, create the smallest runnable project using its stack's documented setup. Record its entry point and an initial check with an observable result. For an existing project, read its instructions first. Locate its source, tests, build procedure, and current delivery process. Record the current revision or snapshot, pre-existing changes, and known check failures. Preserve existing work and update the template to fit the repository.
+When explicitly authorized to start development on a new project, create the smallest runnable project using its stack's documented setup. Record its entry point and an initial check with an observable result. For an existing project, read its instructions first. Locate its source, tests, build procedure, and current delivery process. Record the current revision or snapshot, pre-existing changes, and known check failures. Preserve existing work and update the template to fit the repository.
 
 Have the technical owner run the project's documented focused baseline procedures where available. Record regression and build commands for slice and milestone completion respectively. PM never tests. Record commands and outcomes in [test and delivery evidence](Templates/Evidence.md). Mark missing procedures and skipped checks explicitly. Reuse the same commands when validating your first change.
 
 ## Choose a local setup
 
-Use the [one-paste Codex setup or the Python installer](INSTALL.md) to add project-local instructions and skills and initialize the runtime. The default initialization seeds an example board and prepares local operational context from the installed rules and skills. The [context subsystem](CONTEXT.md) uses SQLite and FTS5, with optional local semantic ranking. GraphRAG remains an optional integration. Keep `.delivery-kit/` local and ignored by Git. Never commit its local state. To maintain the workflow by hand, adapt [the project instructions template](Templates/AGENTS.md) and copy only the templates your team wants to maintain.
+Use the [one-paste Codex setup or the Python installer](INSTALL.md) to add project-local instructions and skills and initialize the runtime. Setup preserves existing work and starts without example tasks. Use `--setup --demo` only in a fresh demonstration project. Follow [project administration](.agents/skills/project-administration/SKILL.md#project-lifecycle) to review discovery and reconcile existing instructions and chats. Authorize project indexing separately. The [context subsystem](CONTEXT.md) uses SQLite and FTS5, with optional local semantic ranking. GraphRAG remains an optional integration. Keep `.delivery-kit/` local and ignored by Git. Never commit its local state. To maintain the workflow by hand, adapt [the project instructions template](Templates/AGENTS.md) and copy only the templates your team wants to maintain.
 
 Suggested layout for a new project. Adapt the documentation directory and retain existing source and test locations.
 

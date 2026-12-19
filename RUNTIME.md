@@ -33,8 +33,8 @@ The remaining examples describe Full Studio. Skip procedures outside your active
 1. Run `python -B kit.py doctor --root PROJECT` to check the project-local
    state and availability of optional commands.
 2. Run `python -B kit.py init --root PROJECT`. First setup creates
-   `.delivery-kit/state.json` with a labeled CSV export example. Use
-   `init --empty` for a clean board. Repeat setup preserves existing state.
+   `.delivery-kit/state.json` with an empty board. Use `init --demo` only on
+   a fresh disposable project for the CSV exercise. Repeat setup preserves existing state.
 3. Run `python -B kit.py packet EXPORT-01 --root PROJECT` to inspect the
    example. Use the [slice template](Templates/Slice.md) to plan an authorized
    change before starting it. See the [delivery guide](02-Delivery.md) for the
@@ -66,6 +66,8 @@ Verify integrated acceptance before marking the parent done. The example evidenc
 destination. See [the reconciliation workflow](INTEGRATIONS.md#handoff-preview-and-reconciliation).
 `build-cache plan` and `build-cache verify` fingerprint declared build inputs
 and verify artifact receipts. See [the evidence guide](EVIDENCE.md#handoff-evidence-and-build-receipts).
+
+When a [project policy](POLICY.md) requires fresh evidence, supply `--evidence-id ID` at closure. At a configured regression boundary, attach the verified integrated or final record with `--regression-evidence ID`. Reuse one qualifying record for both obligations. A status update alone cannot establish coverage.
 
 ## Worker activity
 
@@ -141,6 +143,10 @@ external release status from a local record.
 
 ## Operational context
 
+For registered workers pass `--recipient ID` on context requests. Handle [pending updates](CONTINUITY.md) before dispatch. Defer paused workers. A receipt identifies a delivery and requires confirmation from the recipient before acknowledgment.
+
+Use `context sync` for incremental changes and `context sync --verify-all` to recheck all approved content after a restore or suspected timestamp mismatch. Read-only requests never initiate maintenance.
+
 The local SQLite/FTS5 context index augments the workflow by compiling relevant instructions and cited source passages. Markdown supplies the governing rules and skills, while local runtime state supplies current execution records. The [context guide](CONTEXT.md) covers architecture, metadata, precedence and local recovery.
 
 ```text
@@ -156,7 +162,7 @@ python -B kit.py context get-evidence --scope EXPORT-01
 python -B kit.py context metrics
 ```
 
-CLI context requests can refresh stale local sources and write retrieval cache and metrics. `get-index-health` reports missing, stale, empty or ready index state; verify a known source passage and its citation during setup and updates. Read the governing Markdown directly when the index is unavailable or incomplete. `get-context` accepts an optional `--budget` (estimated tokens), plus a role, task, optional operation and optional local slice scope. Mandatory applicable instructions take precedence over that budget.
+CLI context requests can refresh stale local sources and write the retrieval cache and opt-in metrics. `get-index-health` reports missing, stale, empty or ready index state; verify a known source passage and its citation during setup and updates. Read the governing Markdown directly when the index is unavailable or incomplete. `get-context` accepts an optional `--budget` (estimated tokens), plus a role, task, optional operation and optional local slice scope. Mandatory applicable instructions take precedence over that budget.
 
 By default the context corpus includes the existing root kernel instructions and installed kit-owned skills. `context sync` retains the approved list. If a source disappears, supply a reviewed replacement list to prune it. Supply the complete additional approved Markdown file list to replace that selection, or use `context sync --defaults-only` to keep just the defaults. For an expressly approved migration from the legacy literal index, `context migrate` selects its Markdown entries and the defaults. Review the selected paths before running either replacement operation. Indexes are derived local state and may be rebuilt from their approved source documents. Preserve the tracker, execution checkpoints and evidence separately.
 
@@ -167,7 +173,7 @@ python -B kit.py context sync --model-dir LOCAL_MODEL_DIRECTORY
 python -B kit.py context get-context --task "Find the export requirements" --role implementation-worker --model-dir LOCAL_MODEL_DIRECTORY
 ```
 
-The local compiler reports `ranking` (`hybrid` or `fts5`) and cache use. The `metrics` command reports CLI retrieval measurements including estimated tokens and latency. Compare task relevance and mandatory rule coverage alongside efficiency. No provider, subscription or model download is required to use FTS5.
+The local compiler reports `ranking` (`hybrid` or `fts5`) and cache use. After `metrics enable`, `context metrics` reports CLI retrieval measurements including estimated tokens and latency. Compare task relevance and mandatory rule coverage alongside efficiency. No provider, subscription or model download is required to use FTS5.
 
 ## Read-only stdio MCP
 

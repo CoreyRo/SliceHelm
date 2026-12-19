@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from preferences import enabled_features
+import policy
 from storage import initialized, locked_state, read_state
 
 STATUSES = ("backlog", "ready", "in_progress", "review", "done", "blocked")
@@ -135,8 +136,10 @@ def _add(state, args):
     return card
 
 
-def _set_status(state, args, features):
+def _set_status(root, state, args, features):
     card = get_card(state, args.id)
+    if args.value != "done" and (args.regression_evidence or args.evidence_id):
+        raise ValueError("Policy evidence is only assigned on completion.")
     if card["status"] == args.value:
         return card
     if args.value in ("in_progress", "review", "done"):
@@ -165,6 +168,11 @@ def _set_status(state, args, features):
         if args.owner_evidence is not None:
             raise ValueError("Owner evidence is only for completion with managed QA disabled.")
         card.pop("ownerEvidence", None)
+    if args.value == "done":
+        policy.verify_completion(root, state, card, args, features)
+    else:
+        card.pop("regressionEvidence", None)
+        card.pop("freshEvidence", None)
     card["status"] = args.value
     verification = state.get("coordination", {}).get("qa", {}).get(args.id, {})
     if verification.get("result") == "pass" and args.value not in ("review", "done"):
@@ -243,9 +251,27 @@ def assign_task(state, scope, features, roles):
 
 
 def _claim(root, state, args, features):
+    import continuity
+
     if not ID.fullmatch(args.id) or any(not ID.fullmatch(resource) for resource in args.resource):
         raise ValueError("Use simple IDs for workers and resources.")
+    if continuity.pending(root, args.id):
+        raise ValueError("Refresh the registered worker before claiming work.")
+    registered = state.get("continuity", {}).get("members", {}).get(args.id)
+    if registered:
+        if registered["kind"] != "worker":
+            raise ValueError("Only a registered execution worker can claim work.")
+        if args.department and args.department != registered["department"]:
+            raise ValueError("Department must match the adopted worker.")
+        args.department = registered["department"]
     roles = require_role(features, args.id)
+    if args.department:
+        if not ID.fullmatch(args.department):
+            raise ValueError("Use a simple department ID.")
+        roles |= require_role(features, args.department)
+    if (args.staffing == "swarm") != args.swarm_authorized:
+        raise ValueError("Swarm requires explicit owner authority for this assignment and --swarm-authorized.")
+    policy.check_staffing(root, state["workers"], args.department, args.staffing)
     scope = args.card or args.task
     require_released(state, scope)
     if args.task:
@@ -262,7 +288,7 @@ def _claim(root, state, args, features):
     for worker in state["workers"]:
         if worker["status"] != "active":
             continue
-        if worker["id"] == args.id:
+        if worker["id"].casefold() == args.id.casefold():
             raise ValueError("Stop the existing claim before claiming again.")
         if set(worker["resources"]) & set(resources) or any(
             _overlaps(left, right) for left in files for right in worker["files"]
@@ -272,16 +298,30 @@ def _claim(root, state, args, features):
         "id": args.id, "card": scope, "status": "active", "files": files,
         "resources": resources, "updatedAt": now(), "summary": _bounded(args.summary),
     }
+    if args.department:
+        worker.update(department=args.department, staffing=args.staffing)
     state["workers"] = [row for row in state["workers"] if row["id"] != args.id]
     state["workers"].append(worker)
     event(state, "worker_claimed", scope, worker=args.id)
     return worker
 
 
-def _worker_update(state, args, features):
+def _worker_update(root, state, args, features):
+    import continuity
+
     for worker in state["workers"]:
         if worker["id"] == args.id and worker["status"] == "active":
             if args.action != "stop":
+                if continuity.pending(root, args.id):
+                    raise ValueError("Refresh the registered worker before updating work.")
+                department = worker.get("department")
+                registered = state.get("continuity", {}).get("members", {}).get(args.id)
+                if registered and (registered["kind"] != "worker" or registered["department"] != department):
+                    raise ValueError("Stop and reclaim work under the registered department.")
+                if department:
+                    require_role(features, department)
+                policy.check_staffing(root, [row for row in state["workers"] if row is not worker],
+                                      department, worker.get("staffing", "normal"))
                 require_released(state, worker["card"])
                 require_role(features, args.id)
                 if worker["card"] in state.get("tasks", {}):
@@ -375,9 +415,15 @@ def register(parsers):
     change.add_argument("id")
     change.add_argument("value", choices=STATUSES)
     change.add_argument("--owner-evidence", help="owner-confirmed QA evidence for an externally verified card")
+    change.add_argument("--regression-evidence", help="recorded integrated or final evidence ID when due")
+    change.add_argument("--evidence-id", help="recorded evidence ID under fresh evidence policy")
     workers = parsers.add_parser("worker", help="reserve and release work").add_subparsers(dest="action", required=True)
     claim = workers.add_parser("claim")
     claim.add_argument("id")
+    claim.add_argument("--department")
+    claim.add_argument("--staffing", default="normal", choices=("normal", "swarm"))
+    claim.add_argument("--swarm-authorized", action="store_true",
+                       help="Confirm existing owner activation for this assignment only")
     scope = claim.add_mutually_exclusive_group(required=True)
     scope.add_argument("--card")
     scope.add_argument("--task")
@@ -411,9 +457,9 @@ def execute(root, args):
             return packet(state, args.id)
         if args.command == "handoff":
             if args.id in state.get("tasks", {}):
-                return task_report(state, args.id, features)
+                return policy.format_handoff(root, task_report(state, args.id, features), state, args.id)
             require_feature(features, "kanban")
-            return handoff(state, args.id)
+            return policy.format_handoff(root, handoff(state, args.id), state, args.id)
         return {"events": state["events"][-30:], "workers": state["workers"][-30:]}
     if not initialized(root):
         raise ValueError("Initialize the project with kit.py init first.")
@@ -433,7 +479,7 @@ def execute(root, args):
             event(state, "task_smoke", args.id, result=args.result)
             return task_report(state, args.id, features)
         if args.command == "card":
-            return _add(state, args) if args.action == "add" else _set_status(state, args, features)
+            return _add(state, args) if args.action == "add" else _set_status(root, state, args, features)
         if args.command == "worker" and args.action == "claim":
             return _claim(root, state, args, features)
-        return _worker_update(state, args, features)
+        return _worker_update(root, state, args, features)

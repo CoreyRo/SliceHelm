@@ -13,8 +13,11 @@ from pathlib import Path
 
 from storage import prepare_state_directory, state_directory
 
-MAX_FILES = 128
-MAX_BYTES = 128 * 1024
+MAX_FILES = 8192
+MAX_BYTES = 8 * 1024 * 1024
+MAX_TOTAL = 128 * 1024 * 1024
+GRAPH_FILES = 128
+GRAPH_BYTES = 128 * 1024
 MAX_QUERY = 500
 TEXT_TYPES = {".md", ".txt", ".rst", ".py", ".js", ".ts", ".tsx", ".cs",
               ".go", ".java", ".rb", ".rs", ".sql", ".html", ".css"}
@@ -23,7 +26,8 @@ BLOCKED = {"node_modules", "vendor", "dist", "build", "builds", "qa",
            "testresults", "test-results", "coverage", "bin", "obj", "__pycache__",
            "secrets", "credentials", "private", "log", "logs", "cache", "caches",
            "temp", "tmp", "dependencies", "deps", "venv", "target", "out",
-           "test-output", "qa-output", "qa-logs", "artifacts"}
+           "test-output", "qa-output", "qa-logs", "artifacts", "library", "packagescache", "generated",
+           "intermediate", "saved", "deriveddatacache", "usersettings"}
 BLOCKED_SUFFIXES = {".log", ".tmp", ".temp", ".cache", ".bak", ".swp", ".pyc"}
 SENSITIVE = {"secret", "credential", "password", "token", "private-key"}
 
@@ -54,7 +58,7 @@ def source_path(base, relative):
     path = checked_path(base, relative)
     if source_exclusion(path.relative_to(base)):
         raise ValueError("Path is outside the supported source scope.")
-    if not path.is_file():
+    if not path.is_file() or path.stat().st_nlink != 1:
         raise ValueError("An existing regular source file is required.")
     return path
 
@@ -71,6 +75,26 @@ def source_exclusion(path):
     if path.suffix.casefold() not in TEXT_TYPES:
         return "unsupported-file-type"
     return None
+
+
+def source_identity(path, info):
+    """Include metadata change time even when Windows st_ctime reports creation."""
+    change = info.st_ctime_ns
+    if os.name == "nt":
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes
+
+        # FILE_BASIC_INFO has four LARGE_INTEGER times and a DWORD attribute mask.
+        basic = (ctypes.c_longlong * 5)()
+        with path.open("rb") as stream:
+            handle = wintypes.HANDLE(msvcrt.get_osfhandle(stream.fileno()))
+            if not ctypes.windll.kernel32.GetFileInformationByHandleEx(
+                handle, 0, ctypes.byref(basic), ctypes.sizeof(basic)
+            ):
+                raise ctypes.WinError()
+        change = basic[3]
+    return [info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_ino, info.st_dev, change]
 
 
 def source(base, relative):
@@ -130,6 +154,56 @@ def read_index(state):
     return entries
 
 
+def index_limits(base):
+    defaults = {"files": 2048, "bytes": 1024 * 1024, "total": 32 * 1024 * 1024}
+    caps = {"files": MAX_FILES, "bytes": MAX_BYTES, "total": MAX_TOTAL}
+    configured = read_json(state_directory(base), "index-limits.json", {})
+    if not isinstance(configured, dict) or any(
+        key not in caps or type(value) is not int or not 1 <= value <= caps[key]
+        for key, value in configured.items()
+    ):
+        raise ValueError("Invalid reviewed index limits.")
+    return {**defaults, **configured}
+
+
+def check_budget(limits, count, size, total):
+    if count > limits["files"] or size > limits["bytes"] or total > limits["total"]:
+        raise ValueError("Reviewed index budget exceeded. Narrow the list or review index-limits.json.")
+
+
+def discover(root, directory):
+    """Inspect names and sizes only. Discovery never expands the allowlist."""
+    base = root_path(root)
+    start = checked_path(base, directory)
+    if not start.is_dir() or source_exclusion(start.relative_to(base) / "candidate.md"):
+        raise ValueError("Select a supported project directory.")
+    limits = index_limits(base)
+    candidates = []
+    total = examined = skipped = 0
+    pending = [start]
+    while pending:
+        with os.scandir(pending.pop()) as items:
+            for entry in items:
+                examined += 1
+                if examined > 50000:
+                    raise ValueError("Discovery budget exceeded. Select a narrower directory.")
+                path = Path(entry.path)
+                relative = path.relative_to(base)
+                info = path.lstat()
+                if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                    skipped += 1
+                elif stat.S_ISDIR(info.st_mode) and not source_exclusion(relative / "candidate.md"):
+                    pending.append(path)
+                elif (stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and not source_exclusion(relative)
+                      and info.st_size <= limits["bytes"]):
+                    total += info.st_size
+                    check_budget(limits, len(candidates) + 1, info.st_size, total)
+                    candidates.append(relative.as_posix())
+                else:
+                    skipped += 1
+    return {"candidates": sorted(candidates), "bytes": total, "excluded": skipped, "limits": limits}
+
+
 def build_index(root, paths, *, refresh=False):
     base = root_path(root)
     if not 1 <= len(paths) <= MAX_FILES:
@@ -145,21 +219,27 @@ def build_index(root, paths, *, refresh=False):
         if not cache.is_file() or cache.stat().st_nlink != 1:
             raise
         old = {}
+    limits = index_limits(base)
     current = {}
-    reused = 0
+    reused = total = 0
     for candidate in paths:
         checked = source_path(base, candidate)
         relative = checked.relative_to(base).as_posix()
         info = checked.stat()
-        stamp = [info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_ino]
+        total += info.st_size
+        check_budget(limits, len(paths), info.st_size, total)
+        stamp = source_identity(checked, info)
         entry = old.get(relative, {})
         if not refresh and entry.get("stamp") == stamp and "text" in entry and "digest" in entry:
             current[relative] = entry
             reused += 1
             continue
         path, contents = source(base, candidate)
+        if source_identity(checked, checked.lstat()) != stamp:
+            raise ValueError("Knowledge source changed during indexing.")
         current[path] = {"digest": fingerprint(contents), "text": contents, "stamp": stamp}
-    atomic_json(checked_path(state, "knowledge.json"), current)
+    if reused != len(paths) or old.keys() != current.keys():
+        atomic_json(checked_path(state, "knowledge.json"), current)
     return {"indexed": len(current), "reused": reused, "removed": len(old.keys() - current.keys())}
 
 
@@ -297,9 +377,15 @@ def direct_search(root, paths, query, limit=5):
     check_query(query)
     if not 1 <= len(paths) <= MAX_FILES or not 1 <= limit <= 20:
         raise ValueError("Supply a bounded source list and a limit between 1 and 20.")
-    entries = dict((path, {"text": contents}) for path, contents in
-                   (source(base, candidate) for candidate in paths))
-    return list(ranked_matches(entries, query))[:limit]
+    results = []
+    for candidate in sorted(set(paths)):
+        path, contents = source(base, candidate)
+        if len(results) < limit:
+            for result in ranked_matches({path: {"text": contents}}, query):
+                results.append(result)
+                if len(results) == limit:
+                    break
+    return results
 
 
 def impact(root, paths):
@@ -320,12 +406,14 @@ def impact(root, paths):
 
 def graph_prepare(root, paths):
     base = root_path(root)
-    if not 1 <= len(paths) <= MAX_FILES:
-        raise ValueError(f"Supply between 1 and {MAX_FILES} reviewed files.")
+    if not 1 <= len(paths) <= GRAPH_FILES:
+        raise ValueError(f"Supply between 1 and {GRAPH_FILES} reviewed files.")
     workspace = checked_path(prepare_state_directory(base), "graph")
     docs = {}
     for candidate in paths:
         path, contents = source(base, candidate)
+        if len(contents.encode("utf-8")) > GRAPH_BYTES:
+            raise ValueError("GraphRAG source exceeds the text file limits.")
         docs[path] = contents
     workspace.parent.mkdir(parents=True, exist_ok=True)
     workspace.mkdir()
@@ -356,7 +444,7 @@ def graph_archive(root):
 
 def verify_graph_inputs(base, workspace):
     manifest = read_json(workspace, "sources.json", {})
-    if (not isinstance(manifest, dict) or not 1 <= len(manifest) <= MAX_FILES
+    if (not isinstance(manifest, dict) or not 1 <= len(manifest) <= GRAPH_FILES
             or any(not isinstance(item, dict)
                    or not isinstance(item.get("file"), str)
                    or not isinstance(item.get("digest"), str)
@@ -370,7 +458,7 @@ def verify_graph_inputs(base, workspace):
         file = checked_path(inputs, item["file"])
         _, text = source(base, relative)
         with file.open("rb") as stream:
-            copied = stream.read(MAX_BYTES + 8192)
+            copied = stream.read(GRAPH_BYTES + 8192)
         if fingerprint(text) != item["digest"] or copied != (
             f"Source: {relative}\n\n" + text
         ).encode("utf-8"):
@@ -479,6 +567,7 @@ def run(root, args):
         if name == "index":
             command.add_argument("--refresh", action="store_true", help="ignore cached file metadata")
     commands.add_parser("status")
+    commands.add_parser("discover").add_argument("directory")
     diagnostic = commands.add_parser("diagnose")
     diagnostic.add_argument("paths", nargs="*")
     direct = commands.add_parser("direct-search")
@@ -506,6 +595,8 @@ def run(root, args):
         return 0
     if options.command == "index":
         result = build_index(root, options.paths, refresh=options.refresh)
+    elif options.command == "discover":
+        result = discover(root, options.directory)
     elif options.command == "impact":
         result = impact(root, options.paths)
     elif options.command == "status":

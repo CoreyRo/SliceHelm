@@ -5,7 +5,7 @@ description: Retrieve the smallest useful context, minimize repeated worker cont
 
 # Context efficiency
 
-At setup, upgrade or instruction changes, run `kit.py instructions audit` from the installed runtime with the project root. Check owner overrides against managed guidance. Preserve project constraints, decisions and approvals. Resolve ambiguous conflicts with the owner before affected work. Never treat a preference as authorization. Refresh context after edits.
+At setup, upgrade or rule changes, run `kit.py instructions audit` and follow [project administration](../project-administration/SKILL.md#project-lifecycle). Preserve overrides and approvals. Resolve conflicts with the owner before affected work. Preferences grant no authority. Refresh only approved sources. Never index or disclose other content without approval.
 
 Use for assignment intake, handoffs, interruptions and resumes. Rules contain standing obligations, skills contain reusable procedures and project context records mutable state. Read the governing rules and targeted skill, then the records needed for the decision.
 

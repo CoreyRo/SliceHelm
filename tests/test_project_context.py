@@ -24,7 +24,7 @@ class ProjectContextTests(unittest.TestCase):
         self.override = b"# Owner rules\nNever publish a preview.\n"
         (self.root / "AGENTS.md").write_bytes(self.override)
         with redirect_stdout(io.StringIO()):
-            install.setup_local(ROOT, self.root, dry_run=False, no_mcp=True)
+            install.setup_local(ROOT, self.root, dry_run=False, no_mcp=True, demo=True)
 
     def cli(self, *args, stdin=None, success=True):
         result = subprocess.run([sys.executable, "-B", str(self.runtime), "--root", str(self.root), *args],
@@ -103,6 +103,7 @@ class ProjectContextTests(unittest.TestCase):
         self.assertIn("New mandatory constraint", str(changed["passages"]))
 
     def test_real_mcp_routes_and_cache(self):
+        self.cli("metrics", "enable")
         health = self.cli("context", "get-index-health")
         self.assertEqual(health["status"], "ready")
         self.assertEqual(health["documents"], len(install.SKILLS) + 3)
@@ -174,6 +175,8 @@ class ProjectContextTests(unittest.TestCase):
         self.assertFalse(self.cli("context", "search-knowledge", "--query", "OriginalUniqueFact"))
 
     def test_upgrade_prior_payload_with_owner_overrides_and_preferences(self):
+        # Reconstruct a pre-lifecycle install without a current ownership record.
+        (self.root / ".delivery-kit/lifecycle/manifest.json").unlink()
         prior = self.root.parent / "prior"
         files = install._source_files(update.PLUGIN_ROOTS[1])
         new = set(install._workflow_paths())

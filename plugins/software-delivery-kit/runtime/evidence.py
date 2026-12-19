@@ -15,6 +15,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from storage import locked_state, read_state
+import policy
 
 
 KINDS = ("focused", "integrated", "final", "playtest", "uat")
@@ -23,6 +24,8 @@ TAP_TOTALS = {"tests", "suites", "pass", "fail", "cancelled", "skipped", "todo"}
 # LF and CRLF fingerprints for the report-compatible verifiers.
 # Recheck compatibility when changing validation or the evidence format.
 COMPATIBLE_VERIFIERS = {
+    "2e82d034fd5212381331de3c9761dfd24b2e5e565cd0d8da7d5fe858a3ac3f0b",
+    "55772455c9dd579b0c61040a8b96ff3db6fecf1cfd33b954ce47b77a48c281c1",
     "7601ce91bc8a9cfd8483c9c3667ac9cb163002ddd394b469464f4faa99d1a76f",
     "7f6da1958c61c6efb71b5b8e51b062f148ad01637e8b8658095afa4dd533dea7",
     "04c52e82ed2a16e7d6bc3957d6014a9f5b1deed919603c4070c1c3d4343b7721",
@@ -337,6 +340,17 @@ def describe_changes(record, actual):
     return changed
 
 
+def verify_record(root, event, card, current, input_paths=None):
+    check_acceptance(event, card)
+    if input_paths is None:
+        input_paths = [item["path"] for item in event["inputs"]]
+    evidence = snapshot(root, event["format"], event["report"]["path"],
+                        [item["path"] for item in event["artifacts"]], input_paths)
+    changed = describe_changes(event, evidence)
+    if changed or revision(root) != current:
+        raise ValueError("Evidence changed: " + ", ".join(changed or ["Git HEAD during verification"]))
+
+
 def run(root: Path, args: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="kit evidence")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -381,9 +395,9 @@ def run(root: Path, args: list[str]) -> int:
         if event is None:
             raise ValueError(f"Unknown evidence ID: {options.id}")
         card = next((row for row in state["issues"] if row["id"] == event["card"]), None)
-        check_acceptance(event, card)
-        input_paths = [item["path"] for item in event["inputs"]]
+        input_paths = None
         if options.command == "reuse":
+            policy.require_current(root, event, current)
             if event["kind"] not in KINDS:
                 raise ValueError("Unknown evidence kind.")
             if not event.get("environment") and event["revision"] != current:
@@ -392,11 +406,7 @@ def run(root: Path, args: list[str]) -> int:
             if changes:
                 raise ValueError("Evidence settings changed: " + ", ".join(changes))
             input_paths = options.input
-        evidence = snapshot(root, event["format"], event["report"]["path"],
-                            [item["path"] for item in event["artifacts"]], input_paths)
-        changed = describe_changes(event, evidence)
-        if changed or revision(root) != current:
-            raise ValueError("Evidence changed: " + ", ".join(changed or ["Git HEAD during verification"]))
+        verify_record(root, event, card, current, input_paths)
     print(json.dumps({"id": event["id"], "card": event["card"], "kind": event["kind"],
                       "revision": event["revision"], "headMatches": event["revision"] == current,
                       **event["summary"]}, sort_keys=True))

@@ -26,7 +26,7 @@ class KitTests(unittest.TestCase):
         )
 
     def test_init_example_once_and_empty(self):
-        args = ("init", "--root", str(self.root))
+        args = ("init", "--demo", "--root", str(self.root))
         self.assertTrue(json.loads(self.invoke(*args).stdout)["exampleAdded"])
         self.assertFalse(json.loads(self.invoke(*args).stdout)["exampleAdded"])
         result = json.loads(self.invoke("status").stdout)
@@ -37,7 +37,7 @@ class KitTests(unittest.TestCase):
         self.assertFalse(json.loads(self.invoke("status", "--root", str(other)).stdout)["issues"])
 
     def test_real_stdio_mcp_and_no_ambient_root(self):
-        self.invoke("init")
+        self.invoke("init", "--demo")
         (self.root / "README.md").write_text("Filtered orders should be explicit.\n", encoding="utf-8")
         self.invoke("knowledge", "index", "README.md")
         messages = [

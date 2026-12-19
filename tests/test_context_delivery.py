@@ -86,7 +86,7 @@ class DeliveryTests(unittest.TestCase):
             self.save()
             follow = send(live_receipt=first["liveReceipt"])
             self.assertIn("liveDelta", follow)
-            identity = [str(self.root), "P", "qa", sorted(preferences.FEATURES), "lead"]
+            identity = [str(self.root), "P", "qa", sorted([*preferences.FEATURES, "workflow:" + first["workflowRevision"]]), "lead"]
             restored = context_delta.restore(first["live"], follow["liveDelta"], identity,
                                              first["liveReceipt"], follow["liveReceipt"])
             self.assertEqual(context.live_context(self.state, "P"), restored)

@@ -6,6 +6,8 @@ from io import BytesIO
 import json
 import os
 import re
+import runpy
+from types import SimpleNamespace
 import subprocess
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from urllib.request import urlopen
@@ -77,7 +79,7 @@ def inspect_path(path, *, directory):
     return True
 
 
-def install(source, target, *, dry_run, files=None):
+def _plan_install(source, target, files):
     if not inspect_path(target, directory=True):
         raise InstallError(f"Target directory must already exist: {target}")
 
@@ -99,7 +101,11 @@ def install(source, target, *, dry_run, files=None):
             raise InstallError(f"Existing file differs: {destination}")
         plan.append((destination, contents, exists))
 
-    for destination, contents, exists in plan:
+    return plan
+
+
+def install(source, target, *, dry_run, files=None):
+    for destination, contents, exists in _plan_install(source, target, files):
         relative = destination.relative_to(target)
         if exists:
             print(f"Already present: {relative}")
@@ -119,7 +125,8 @@ def install(source, target, *, dry_run, files=None):
 
 
 DELIVERY_MODULES = ("context_decisions", "context_delta")
-RUNTIME = (*DELIVERY_MODULES, "instructions", "build_cache", "context", "context_store", "context_compiler", "context_vectors", "coordination", "dashboard", "evidence", "handoff", "integrations", "kit", "knowledge", "preferences",
+LIFECYCLE_MODULES = ("lifecycle", "adoption", "continuity", "migration", "policy", "diagnostics")
+RUNTIME = (*LIFECYCLE_MODULES, *DELIVERY_MODULES, "instructions", "build_cache", "context", "context_store", "context_compiler", "context_vectors", "coordination", "dashboard", "evidence", "handoff", "integrations", "kit", "knowledge", "preferences",
            "storage", "workflow")
 PROJECT_KIT = Path(".delivery-kit")
 PREFERENCES_SCRIPT = PROJECT_KIT / "runtime" / "preferences.py"
@@ -134,7 +141,8 @@ Start the Coordinator chat title with the star symbol ({star}), followed by
 " Coordinator". Codex should continue with the handoff below in the same chat
 right after setup. If you ran setup from a shell, paste the handoff into that chat.
 
-Act as the TeamStaq Coordinator for this project. Use the confirmed setup
+Review the adoption profile and confirm existing roles before assigning work.
+Keep the existing Coordinator and department ownership. Never replace them automatically. Use the confirmed setup
 preferences. If they're missing, ask for them together and include this question.
 Would you like to set up Microsoft GraphRAG now?
 {preferences}
@@ -194,6 +202,12 @@ def _workflow_paths():
 
 def _validate_workflow(payload):
     # Older releases have none of this group. Never silently drop a partial upgrade.
+    modules = {PROJECT_KIT / "runtime" / f"{name}.py" for name in LIFECYCLE_MODULES}
+    kit = payload.get(PROJECT_KIT / "runtime/kit.py", b"")
+    if (modules.intersection(payload) or b"import lifecycle" in kit or b"import adoption" in kit) and modules - payload.keys():
+        raise InstallError("Incomplete lifecycle payload")
+    if b"import instructions" in kit and PROJECT_KIT / "runtime/instructions.py" not in payload:
+        raise InstallError("Missing instructions.py")
     expected = set(_workflow_paths())
     additions = {PROJECT_KIT / "runtime" / f"{name}.py" for name in DELIVERY_MODULES}
     runtime = payload.get(PROJECT_KIT / "runtime/context.py", b"")
@@ -244,6 +258,10 @@ def _archive_files(archive, commit):
                 del sources[path]
     if prefix + sources[PREFERENCES_SCRIPT].as_posix() not in names:
         del sources[PREFERENCES_SCRIPT]
+    optional = {PROJECT_KIT / "runtime" / f"{name}.py" for name in (*LIFECYCLE_MODULES, "instructions")}
+    for path in optional:
+        if prefix + sources[path].as_posix() not in names:
+            del sources[path]
     payload = {}
     for path, entry in sources.items():
         if (path in CLOSE_COPIES or path in set(_workflow_paths())) and prefix + entry.as_posix() not in names:
@@ -416,11 +434,19 @@ def audit_instructions(runtime, target):
     if result.returncode:
         raise InstallError("Cannot audit project instructions. Check paths and preferences.")
     plan = json.loads(result.stdout)
-    print(f"Instruction audit: {len(plan['omitted'])} superseded preferences, {len(plan['review'])} conflicts. "
+    print(f"Instruction audit: {len(plan['omitted'])} superseded preferences, {len(plan['review'])} conflicts, "
+          f"{len(plan.get('semanticReview', []))} for semantic review. "
           "Run kit.py instructions explain for details.")
 
 
-def setup_local(source, target, *, dry_run, no_mcp=False):
+def _trusted_module(runtime, name):
+    path = runtime.with_name(name + ".py")
+    if not inspect_path(path, directory=False):
+        raise InstallError(f"Missing trusted module: {name}")
+    return SimpleNamespace(**runpy.run_path(str(path)))
+
+
+def setup_local(source, target, *, dry_run, no_mcp=False, demo=False):
     plugins = [
         path for path in (Path("plugins/teamstaq"), Path("plugins/software-delivery-kit"))
         if inspect_path(source / path / ".codex-plugin" / "plugin.json", directory=False)
@@ -430,11 +456,11 @@ def setup_local(source, target, *, dry_run, no_mcp=False):
     plugin = plugins[0]
     _setup(
         source, target, files=_source_files(plugin), runtime=source / plugin / "runtime" / "kit.py",
-        dry_run=dry_run, no_mcp=no_mcp,
+        dry_run=dry_run, no_mcp=no_mcp, demo=demo,
     )
 
 
-def _setup(source, target, *, files, runtime, dry_run, no_mcp=False):
+def _setup(source, target, *, files, runtime, dry_run, no_mcp=False, demo=False):
     if not inspect_path(target, directory=True):
         raise InstallError("Target directory must already exist.")
     marketplace = target / PROJECT_MARKETPLACE
@@ -445,28 +471,60 @@ def _setup(source, target, *, files, runtime, dry_run, no_mcp=False):
         original_config = _read_config(config)
         config_changes.append((config, original_config, _mcp_config(original_config or b"", target)))
     inspect_path(target / PROJECT_KIT / "state.json", directory=False)
-    install(source, target, dry_run=dry_run, files=files)
+    files_plan = _plan_install(source, target, files)
+    modern = PROJECT_KIT / "runtime/lifecycle.py" in files
+    if modern:
+        profile = _trusted_module(runtime, "adoption").discover(target)
+        print(f"Adoption scenario: {profile['scenario']}")
+    plan = []
+    for destination, data, exists in files_plan:
+        relative = destination.relative_to(target)
+        plan.append((relative, data if exists else None, data, 0o666 if os.name == "nt" else 0o644))
+        if dry_run:
+            print(f"{'Already present' if exists else 'Would create'}: {relative}")
+    for path, original, updated in config_changes:
+        plan.append((path.relative_to(target), original, updated, 0o666 if os.name == "nt" else 0o600))
+        if dry_run and original != updated:
+            print(f"Would update: {path.relative_to(target)}")
 
-    if dry_run:
+    audit = None
+
+    def initialize():
+        nonlocal audit
+        executable = str(Path(sys.executable).resolve())
+        init = _runtime_args(runtime, target, "init")
+        if demo:
+            init.append("--demo")
+        elif not modern and b"--empty" in runtime.read_bytes():
+            init.append("--empty")
+        environment = dict(os.environ)
+        if modern:
+            environment["TEAMSTAQ_SETUP_DISCOVERY"] = json.dumps(profile)
+        subprocess.run([executable, *init], check=True, timeout=30, env=environment)
+        doctor = subprocess.run(
+            [executable, *_runtime_args(runtime, target, "doctor")],
+            check=True, capture_output=True, timeout=30,
+        )
+        report = json.loads(doctor.stdout)
+        if not report.get("initialized"):
+            raise InstallError("Installed TeamStaq runtime did not verify initialization.")
+        audit = report.get("instructions")
+
+    if modern:
+        print(f"Ownership and private backups: {PROJECT_KIT / 'lifecycle'}")
+        _trusted_module(runtime, "lifecycle").apply(target, plan, preview=dry_run, verify=initialize)
+    elif not dry_run:
+        # Historical pinned packages predate lifecycle records.
+        install(source, target, dry_run=False, files=files)
+        initialize()
         for path, original, updated in config_changes:
-            if original != updated:
-                print(f"Would update: {path.relative_to(target)}")
+            _replace_config(path, original, updated)
+    if dry_run:
         print(f"Would initialize and verify: {PROJECT_KIT}")
         return
-
-    executable = str(Path(sys.executable).resolve())
-    subprocess.run([executable, *_runtime_args(runtime, target, "init")], check=True, timeout=30)
-    doctor = subprocess.run(
-        [executable, *_runtime_args(runtime, target, "doctor")],
-        check=True, capture_output=True, timeout=30,
-    )
-    if not json.loads(doctor.stdout).get("initialized"):
-        raise InstallError("Installed TeamStaq runtime did not verify initialization.")
-    for path, original, updated in config_changes:
-        _replace_config(path, original, updated)
-    audit = json.loads(doctor.stdout).get("instructions")
     if audit:
-        print(f"Instruction audit: {audit['omitted']} superseded preferences, {audit['review']} conflicts. "
+        print(f"Instruction audit: {audit['omitted']} superseded preferences, {audit['review']} conflicts, "
+              f"{audit.get('semanticReview', 0)} for semantic review. "
               "Run kit.py instructions explain for details.")
     if no_mcp:
         print("TeamStaq runtime is ready. Project MCP configuration was skipped.")
@@ -508,9 +566,12 @@ def main(argv=None):
     mode.add_argument("--setup", action="store_true", help="Install the full runtime from this trusted checkout")
     mode.add_argument("--from-public", action="store_true", help="Install the pinned public runtime")
     parser.add_argument("--no-mcp", action="store_true", help="Skip project MCP configuration with --setup")
+    parser.add_argument("--demo", action="store_true", help="Seed an example on fresh --setup only")
     parser.add_argument("--commit", help="Full commit SHA for the published archive")
     parser.add_argument("--archive-sha256", help="SHA-256 of the published archive")
     args = parser.parse_args(argv)
+    if args.demo and not args.setup:
+        parser.error("--demo requires --setup")
     if args.no_mcp and not args.setup:
         parser.error("--no-mcp requires --setup")
     if args.from_public != bool(args.commit and args.archive_sha256) or (
@@ -521,7 +582,7 @@ def main(argv=None):
     try:
         target = args.target.absolute()
         if args.setup:
-            setup_local(Path(__file__).absolute().parent, target, dry_run=args.dry_run, no_mcp=args.no_mcp)
+            setup_local(Path(__file__).absolute().parent, target, dry_run=args.dry_run, no_mcp=args.no_mcp, demo=args.demo)
         elif args.from_public:
             bootstrap(target, commit=args.commit, checksum=args.archive_sha256, dry_run=args.dry_run)
         else:

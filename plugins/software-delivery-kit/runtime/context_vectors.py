@@ -119,9 +119,10 @@ def sync_vectors(db, model_dir):
            WHERE NOT EXISTS (SELECT 1 FROM embeddings e WHERE e.hash = c.hash AND e.model = ?)
            ORDER BY c.hash""",
         (key,),
-    ).fetchall()
+    )
+    batch = pending.fetchmany(_BATCH_SIZE)
     try:
-        encoder = _load_model(str(Path(model_dir).resolve()), key) if pending else None
+        encoder = _load_model(str(Path(model_dir).resolve()), key) if batch else None
     except Exception as exc:
         # Optional native dependencies and malformed/incompatible model exports.
         _LOGGER.debug("Local embedding model unavailable (%s)", type(exc).__name__)
@@ -130,8 +131,7 @@ def sync_vectors(db, model_dir):
     db.execute("SAVEPOINT context_vector_sync")
     inserted = 0
     try:
-        for start in range(0, len(pending), _BATCH_SIZE):
-            batch = pending[start:start + _BATCH_SIZE]
+        while batch:
             try:
                 vectors = encoder.embed([row["text"] for row in batch])
                 if len(vectors) != len(batch) or any(len(vector) != _DIMENSIONS * 4 for vector in vectors):
@@ -145,6 +145,7 @@ def sync_vectors(db, model_dir):
                 [(row["hash"], key, vector) for row, vector in zip(batch, vectors)],
             )
             inserted += cursor.rowcount
+            batch = pending.fetchmany(_BATCH_SIZE)
         db.execute("DELETE FROM embeddings WHERE NOT EXISTS (SELECT 1 FROM chunks c WHERE c.hash = embeddings.hash)")
     except BaseException:
         db.execute("ROLLBACK TO context_vector_sync")

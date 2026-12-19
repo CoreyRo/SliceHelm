@@ -14,6 +14,7 @@ import context_store as store
 import context_decisions
 import context_delta
 import instructions
+import policy
 import coordination
 import preferences
 from storage import read_state, state_directory
@@ -73,7 +74,7 @@ def indexed(db):
     return [row[0] for row in db.execute("SELECT path FROM documents ORDER BY path")]
 
 
-def refresh(db, root, paths=None, model_dir=None):
+def refresh(db, root, paths=None, model_dir=None, *, verify_all=False):
     previous = indexed(db)
     if paths is None:
         paths = previous
@@ -82,7 +83,7 @@ def refresh(db, root, paths=None, model_dir=None):
         raise ValueError("No approved context sources. Supply reviewed Markdown paths.")
     if any(not (root / path).is_file() for path in paths):
         raise ValueError("Missing reviewed source. Confirm the complete updated allowlist before pruning.")
-    result = store.sync(db, root, selected)
+    result = store.sync(db, root, selected, verify_all=verify_all)
     snapshots = read_state(root).get("coordination", {}).get("checkpoints", {})
     with db:
         db.execute("DELETE FROM checkpoints")
@@ -209,6 +210,17 @@ def _deliver_live(db, result, identity, ack, readonly, session):
     return out
 
 
+def project_rules(result, root, role, operation):
+    resolved = instructions.resolve(result, root)
+    guidance = policy.guidance(root, role, operation)
+    if not guidance:
+        return resolved
+    passage = {"path": "runtime:project-policy", "mandatory": True,
+               "revision": store.fingerprint(guidance), "text": guidance}
+    return dict(resolved, passages=[*resolved["passages"], passage],
+                mandatoryIds=[*resolved["mandatoryIds"], "runtime:project-policy"])
+
+
 def compile_task(db, root, args, model_dir, readonly, features, session=None):
     args = dict(args)
     retained = args.pop("retained", None)
@@ -218,10 +230,18 @@ def compile_task(db, root, args, model_dir, readonly, features, session=None):
         raise ValueError("Unknown delivery or retrieval setting.")
     scope, role, op = args.get("scope"), args["role"], args.get("operation", "")
     recipient, ack = args.pop("recipient", None), args.pop("live_receipt", None)
-    if (ack and not recipient) or (recipient and not scope):
+    if ack and (not recipient or not scope):
         raise ValueError("Live receipts require a recipient and scope.")
     start = time.perf_counter()
     state = read_state(root)
+    refresh = None
+    if recipient and state.get("continuity"):
+        import continuity
+        roster_snapshot = continuity._revision_inputs(root)
+        refresh = continuity.delivery(root, state, recipient, features, snapshot=roster_snapshot)
+        if refresh:
+            retained = ack = None
+            delivery = "full"
     live = live_context(state, scope)
     if strategy == "keyword" or (strategy == "adaptive" and model_dir and not compiler.use_vectors(db, args["task"])):
         model_dir = None
@@ -250,10 +270,13 @@ def compile_task(db, root, args, model_dir, readonly, features, session=None):
     result["cacheHit"] = bool(cached)
     # Cache only complete packets. Apply fresh state decisions even on cache hits.
     complete = result
-    result = instructions.resolve(result, root)
+    result = project_rules(result, root, role, op)
     if result is not complete:
         result["estimatedTokens"] -= sum(compiler.estimate(p["text"]) for p in complete["passages"]) - sum(
             compiler.estimate(p["text"]) for p in result["passages"])
+        result["overBudget"] = result["estimatedTokens"] > result["budget"]
+    if refresh:
+        result = dict(result, refreshRequired=True, refresh=refresh)
     if (delivery != "full" and scope and scope not in state.get("tasks", {})
             and context_decisions.verified_sources(db, root, role, op)):
         result = context_decisions.prepare(result, state, scope, role, op, features)
@@ -266,15 +289,28 @@ def compile_task(db, root, args, model_dir, readonly, features, session=None):
                 db.execute("INSERT OR REPLACE INTO retrieval_cache(key,value) VALUES (?,?)", (key, json.dumps(complete)))
                 db.execute("DELETE FROM retrieval_cache WHERE rowid NOT IN "
                            "(SELECT rowid FROM retrieval_cache ORDER BY rowid DESC LIMIT 64)")
-            db.execute("INSERT INTO metrics(data) VALUES (?)", (json.dumps(metric),))
-            db.execute("DELETE FROM metrics WHERE rowid NOT IN (SELECT rowid FROM metrics ORDER BY rowid DESC LIMIT 500)")
-    if delivery == "full" or result.get("decision", {}).get("blocked"):
-        return result
-    out = deliver_context(result, root, role, scope, retained, features)
-    if recipient:
-        identity = [str(root.resolve()), scope, role, sorted(features), recipient]
-        out = _deliver_live(db, out, identity, ack, readonly, session)
-    return compact_citations(out) if delivery == "compact" else out
+            import diagnostics
+            if diagnostics.enabled(root):
+                db.execute("INSERT INTO metrics(data) VALUES (?)", (json.dumps(metric),))
+                db.execute("DELETE FROM metrics WHERE rowid NOT IN (SELECT rowid FROM metrics ORDER BY rowid DESC LIMIT 500)")
+    out = result
+    if delivery != "full" and not result.get("decision", {}).get("blocked"):
+        settings = preferences.read_preferences(state_directory(root) / "preferences.json")
+        version = [implementation, settings, policy.load(root), [item for item in manifest
+                   if item[0] in KERNEL or item[0].startswith(".agents/skills/")]]
+        if recipient and state.get("continuity"):
+            version.append(roster_snapshot[0])
+        revision = store.fingerprint(json.dumps(version, sort_keys=True))
+        binding = [*features, "workflow:" + revision]
+        out = deliver_context(result, root, role, scope, retained, [*binding, "worker:" + (recipient or "")])
+        if recipient and scope:
+            identity = [str(root.resolve()), scope, role, sorted(binding), recipient]
+            out = _deliver_live(db, dict(out, workflowRevision=revision), identity, ack, readonly, session)
+        if delivery == "compact":
+            out = compact_citations(out)
+    if not readonly:
+        diagnostics.record_context(root, complete, out)
+    return out
 
 
 def verify_mode_sources(db, root, features):
@@ -328,7 +364,8 @@ def query(root, name, args, *, readonly=True, model_dir=None, session=None):
         if name in ("get_context", "get_rules") and not any(name in indexed(db) for name in KERNEL):
             raise ValueError("Missing project kernel. Read governing Markdown directly.")
         if name == "get_rules":
-            return instructions.resolve(validated_context(compiler.rules(db, args["role"], args["operation"], features)), root)
+            packet = validated_context(compiler.rules(db, args["role"], args["operation"], features))
+            return project_rules(packet, root, args["role"], args["operation"])
         if name == "get_skill":
             return compiler.skill(db, args["skill_id"], features)
         if name == "get_dependencies":
@@ -360,6 +397,7 @@ def run(root, argv):
         if action == "sync":
             command.add_argument("paths", nargs="*", help="complete additional approved Markdown list")
             command.add_argument("--defaults-only", action="store_true")
+            command.add_argument("--verify-all", action="store_true", help="rehash every reviewed source")
         if action != "metrics":
             command.add_argument("--model-dir", type=Path)
     for name, (description, fields) in TOOLS.items():
@@ -390,7 +428,8 @@ def run(root, argv):
             else:
                 if args["defaults_only"] and args["paths"]:
                     parser.error("Do not combine --defaults-only and paths.")
-                result = refresh(db, root, [] if args["defaults_only"] else args["paths"] or None, model)
+                result = refresh(db, root, [] if args["defaults_only"] else args["paths"] or None,
+                                 model, verify_all=args["verify_all"])
     else:
         result = query(root, action.replace("-", "_"), {k:v for k,v in args.items() if v is not None},
                        readonly=False, model_dir=model)
