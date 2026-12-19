@@ -1,3 +1,5 @@
 # Keep generated plugin mirrors byte-identical on Windows checkouts.
+.agents/skills/**/*.md text eol=lf
+Templates/*.md text eol=lf
 plugins/software-delivery-kit/skills/**/*.md text eol=lf
 plugins/software-delivery-kit/Templates/*.md text eol=lf
