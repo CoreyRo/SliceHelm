@@ -11,7 +11,7 @@ python -B .delivery-kit/runtime/kit.py context get-index-health
 python -B .delivery-kit/runtime/kit.py context get-context --role qa --operation ready_for_review --task "Check the filtered CSV download" --budget 1800
 ```
 
-On a full setup, initialization indexes the root instructions, any managed companion, known installed skills and the closure reference. After upgrading, run `context sync` first. Expect `ready` and passages from department delegation and verification evidence in the QA example. Follow a returned path and line range to confirm the source. If local state includes an actual slice, add `--scope EXPORT-01` using its parent ID. Omit scope for projects without that card. The runtime's sample cards never establish authorization.
+On a full setup, initialization indexes the root instructions, any managed companion, known installed skills and the closure reference. After upgrading, run `context sync` first. Expect `ready` and passages from direct delegation and verification evidence in the QA example. Follow a returned path and line range to confirm the source. If local state includes an actual slice, add `--scope EXPORT-01` using its parent ID. Omit scope for projects without that card. The runtime's sample cards never establish authorization.
 
 ## What gets loaded
 
@@ -26,7 +26,7 @@ With Linear enabled, pass the issue ID as `scope` even without a local card. Ver
 
 The first two layers implement standing rules. Procedures live in skills. Mutable context belongs in project records. Keep changing assignments out of standing instructions.
 
-Default estimated budgets are 3000 for Coordinator, 2200 for leads, 1400 for implementation, 1000 for PM, 1800 for QA and 2000 for research. Increase the budget for a specific missing dependency. Mandatory material and live state can exceed it. `estimatedTokens` is an approximation of passage and live content, excluding host instructions and protocol overhead.
+Default estimated budgets are 3000 for Coordinator, 1400 for implementation, 1000 for PM, 1800 for QA and 2000 for research. Increase the budget for a specific missing dependency. Mandatory material and live state can exceed it. `estimatedTokens` is an approximation of passage and live content, excluding host instructions and protocol overhead.
 
 ## Approve sources and declare relationships
 
@@ -90,7 +90,7 @@ After a full `get_context` response, the same worker can supply `kernelReceipt` 
 
 ### Current instruction delivery
 
-Run `python -B scripts/benchmark_login.py` with `tiktoken` and the `o200k_base` vocabulary. Across six stages, fresh workers received 7,852 passage tokens. Returning workers received 5,950. With three verified stage decisions they received 4,126, a 47.5% reduction from fresh workers. The script also reports 10,025 tokens for carrying prior procedures forward manually. That column models a specific handoff habit. It does not represent an average chat user.
+Run `python -B scripts/benchmark_login.py` with `tiktoken` and the `o200k_base` vocabulary. Across six stages, fresh workers received 7,370 passage tokens. Returning workers received 5,663. With three verified stage decisions they received 3,912, a 46.9% reduction from fresh workers. The script also reports 9,497 tokens for carrying prior procedures forward manually. That column models a specific handoff habit. It does not represent an average chat user.
 
 For [retrieval results](BENCHMARKS.md#measured-context-retrieval), add `--tokens` to the context benchmark. The two fixtures measure different work and their savings overlap.
 

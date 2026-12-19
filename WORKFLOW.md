@@ -18,7 +18,7 @@
 | Manage milestones and break goals into slices | | ✅ | | Optional |
 | Assign a project manager to coordinate status | | ✅ | | Optional |
 | Maintain a Markdown or Linear Kanban board | | ✅ | | Optional |
-| Coordinate specialized departments and track ownership | | ✅ | ✅ | Optional |
+| Assign specialists directly and track ownership | | ✅ | ✅ | Optional |
 | Reuse workers and send only changes on follow-up | | ✅ | ✅ | Optional |
 | Require developer smoke checks before handoff | | ✅ | ✅ | Optional |
 | Route remaining checks to independent QA | | ✅ | | Optional |
@@ -85,7 +85,7 @@ Yes. Full Studio supports project-local Markdown cards or an approved Linear pro
 
 ### Can I coordinate multiple Codex agents without giving them merge access?
 
-Yes. Assign separate work to developers and keep QA merging off. Parallel work depends on your host’s capacity. [Normal Work and Swarm](CAPACITY.md) set staffing limits independently of workflow mode.
+Yes. The primary Coordinator [assigns specialists directly](CONTINUITY.md) for independent work as needed. Keep QA independent and QA merging off. Parallel work depends on your host’s capacity. [Normal Work and Swarm](CAPACITY.md) set staffing limits independently of workflow mode.
 
 ### How does TeamStaq remember project decisions between Codex sessions?
 
@@ -109,7 +109,7 @@ If the project does not yet have the `teamstaq-update` skill, bootstrap it in th
 Fetch and read https://github.com/CoreyRo/TeamStaq/blob/main/.agents/skills/teamstaq-update/SKILL.md, then follow it to update TeamStaq in this project. Preserve local edits and verify the result.
 ```
 
-TeamStaq Normal Work defaults to up to four concurrent subagents when delegation is authorized. Configure Codex for seven or more if you plan to use Swarm. An explicit Swarm uses all seven slots when seven independent tasks are ready and capacity permits. If the limit is unset, Codex chooses its own default. [Worker capacity](CAPACITY.md) · [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
+One pool covers every specialist role, excluding the Coordinator. Normal Work permits up to 10 concurrent workers. Explicitly requested Swarm permits up to 30 for the entire assignment. Host capacity and project rules can reduce these limits. If the limit is unset, Codex chooses its own default. [Worker capacity](CAPACITY.md) · [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
 
 For upgrades, run `context sync` from the [installed entry point](CONTEXT.md#first-request) to refresh derived state. Preserve project-specific overrides, preferences and approved source lists.
 
@@ -126,7 +126,7 @@ Open the CSV example packet, then use the [slice template](Templates/Slice.md) t
 
 ## Optional optimization
 
-The top-level optimization coordinator stays dormant until the project owner explicitly activates it. It can then coordinate all departments directly for a [bounded hill climb](02-Delivery.md#optional-optimization) against a measurable goal.
+The primary Coordinator uses the optimization skill only when the project owner explicitly activates it. The Coordinator can then assign specialists across roles for a [bounded hill climb](02-Delivery.md#optional-optimization) against a measurable goal.
 
 ## Operating skills
 
@@ -135,10 +135,10 @@ Open a skill directly as Markdown or select it in Codex from the project where i
 | Skill | Use it for |
 | --- | --- |
 | [project-administration](.agents/skills/project-administration/SKILL.md) | Record scope, authority, and status |
-| [optimization-coordinator](.agents/skills/optimization-coordinator/SKILL.md) | Coordinate explicitly activated optimization across departments |
+| [optimization-coordinator](.agents/skills/optimization-coordinator/SKILL.md) | Coordinate explicitly activated optimization across roles |
 | [normal-work](.agents/skills/normal-work/SKILL.md) | Organize routine delivery |
 | [swarm](.agents/skills/swarm/SKILL.md) | Coordinate explicitly authorized parallel work |
-| [department-delegation](.agents/skills/department-delegation/SKILL.md) | Assign work, ownership, and handoffs |
+| [specialist delegation](.agents/skills/department-delegation/SKILL.md) | Assign work, ownership, and handoffs |
 | [slice-operations](.agents/skills/slice-operations/SKILL.md) | Plan and deliver an end-to-end user outcome |
 | [project-knowledge](.agents/skills/project-knowledge/SKILL.md) | Find and verify relevant project knowledge |
 | [verification-evidence](.agents/skills/verification-evidence/SKILL.md) | Connect acceptance to reproducible checks |

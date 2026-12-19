@@ -23,11 +23,7 @@ class RefreshDeliveryTests(unittest.TestCase):
         self.rules.write_text("# Rules\nKeep holds.")
         with storage.locked_state(self.root) as state:
             state["holds"] = {"A": "wait"}
-        self.rows = [
-            dict(id="core", kind="department", thread="private1", status="active"),
-            dict(id="dev", kind="worker", thread="private2", status="active", department="core"),
-            dict(id="other", kind="worker", thread="private3", status="active", department="core"),
-        ]
+        self.rows = [dict(id="primary", kind="coordinator", thread="private1", status="active")]
         self.adopt()
 
     def cli(self, *args):
@@ -39,11 +35,11 @@ class RefreshDeliveryTests(unittest.TestCase):
         (self.root / "roster.json").write_text(json.dumps(data))
         self.cli("adopt", "--file", "roster.json")
 
-    def query(self, recipient="dev", readonly=False, **kwargs):
-        args = dict(role="implementation", task="Review scope", recipient=recipient, **kwargs)
+    def query(self, recipient="primary", readonly=False, **kwargs):
+        args = dict(role="coordinator", task="Review scope", recipient=recipient, **kwargs)
         return context.query(self.root, "get_context", args, readonly=readonly)
 
-    def ack(self, packet, recipient="dev"):
+    def ack(self, packet, recipient="primary"):
         self.cli("ack", "--id", recipient, "--revision", packet["revision"], "--receipt", packet["receipt"])
 
     def test_cache_isolation_and_explicit_confirmation(self):
@@ -53,18 +49,18 @@ class RefreshDeliveryTests(unittest.TestCase):
         self.assertEqual(first, self.query(readonly=True)["refresh"])
         second = self.query("other", readonly=True)
         self.assertTrue(second["cacheHit"])
-        self.assertNotEqual(first["receipt"], second["refresh"]["receipt"])
+        self.assertNotIn("refresh", second)
         self.assertNotIn("private", json.dumps(second))
         self.assertNotIn("refresh", self.query("unregistered"))
         self.assertEqual(before, storage.read_state(self.root))
-        with self.assertRaisesRegex(ValueError, "receipt"):
+        with self.assertRaises(ValueError):
             self.ack(first, "other")
         with self.assertRaisesRegex(ValueError, "receipt"):
             self.ack(dict(first, receipt="unverified"))
-        self.assertTrue(continuity.pending(self.root, "dev"))
+        self.assertTrue(continuity.pending(self.root, "primary"))
         self.ack(first)
         self.assertNotIn("refresh", self.query())
-        self.assertTrue(continuity.pending(self.root, "other"))
+        self.assertFalse(continuity.pending(self.root, "other"))
 
     def test_changed_rules_and_stale_reply(self):
         self.ack(self.query()["refresh"])
@@ -76,28 +72,20 @@ class RefreshDeliveryTests(unittest.TestCase):
         change = packet["refresh"]
         self.assertEqual(change["changed"], ["AGENTS.md"])
         self.assertFalse(change["reload"])
-        self.assertTrue(self.query("other")["refresh"]["reload"])
+        self.assertNotIn("refresh", self.query("other"))
         self.rules.write_text("# Rules\nRetain local evidence.")
         with self.assertRaisesRegex(ValueError, "revision"):
             self.ack(change)
         with self.assertRaisesRegex(ValueError, "receipt"):
             self.ack(dict(change, revision=continuity.revision(self.root)))
-        self.assertTrue(continuity.pending(self.root, "dev"))
+        self.assertTrue(continuity.pending(self.root, "primary"))
         self.assertEqual(storage.read_state(self.root)["holds"], {"A": "wait"})
 
-    def test_paused_department_and_reactivated_worker(self):
-        packet = self.query()["refresh"]
-        self.rows[0]["status"] = "paused"
-        self.adopt()
-        self.assertEqual(self.query()["refresh"], {"recipient": "dev", "status": "deferred"})
-        with self.assertRaises(ValueError):
-            self.ack(packet)
-        self.rows[0]["status"] = "active"
-        self.rows[1]["status"] = "inactive"
-        self.adopt()
-        self.rows[1]["status"] = "active"
-        self.adopt()
-        with self.assertRaisesRegex(ValueError, "receipt"):
-            self.ack(packet)
-        with self.assertRaisesRegex(ValueError, "exact registered"):
-            self.query("Dev")
+    def test_ephemeral_specialists_load_current_rules_without_registration(self):
+        before = storage.read_state(self.root)
+        for role in ("implementation-worker", "qa", "pm"):
+            args = dict(role=role, task="Review scope", recipient=role + "-temporary")
+            result = context.query(self.root, "get_context", args, readonly=False)
+            self.assertNotIn("refresh", result)
+            self.assertIn("Keep holds.", str(result["passages"]))
+        self.assertEqual(storage.read_state(self.root), before)

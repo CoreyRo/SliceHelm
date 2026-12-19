@@ -9,7 +9,7 @@
 
 | Level and scenario | Command or reproduction steps | Expected | Observed / result | Evidence reference |
 | --- | --- | --- | --- | --- |
-| Department smoke | [Steps and fixes] | [Card acceptance] | [Result] | [Reusable evidence] |
+| Developer smoke | [Steps and fixes] | [Card acceptance] | [Result] | [Reusable evidence] |
 | Quick card UAT | [Uncovered checks] | [Criteria] | [Verdict or gap] | [New or reused evidence] |
 | Card code quality | [Review scope and checks] | [Relevant standard] | [Result] | [Review] |
 | Integrated QA | [Workflow] | [User-visible outcome] | [Result] | [Observation] |

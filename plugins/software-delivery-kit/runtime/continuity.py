@@ -1,4 +1,4 @@
-"""Project-bound host roster and workflow refresh receipts. No host calls."""
+"""Optional project-bound Coordinator and local workflow refresh. No host calls."""
 
 import argparse
 import hashlib
@@ -76,24 +76,24 @@ def _members(root, state):
     members = data.get("members")
     if not isinstance(members, dict):
         raise ValueError("Invalid project roster.")
-    return members
+    # Ignore historical routing even before the first write after an upgrade.
+    primary = {key: row for key, row in members.items()
+               if isinstance(row, dict) and row.get("kind") == "coordinator"}
+    if len(primary) > 1 or any(key != row.get("id") for key, row in primary.items()):
+        raise ValueError("Invalid primary Coordinator registration.")
+    return primary
 
 
 def _check_member(row):
-    if not isinstance(row, dict) or set(row) - {"id", "kind", "thread", "status", "department"}:
+    if not isinstance(row, dict) or set(row) - {"id", "kind", "thread", "status"}:
         raise ValueError("Invalid member fields. Receipts cannot be imported.")
     for key in ("id", "thread"):
         if not isinstance(row.get(key), str) or not ID.fullmatch(row[key]):
             raise ValueError("Supply a simple member ID and host thread ID.")
-    if row.get("kind") not in ("coordinator", "department", "worker"):
-        raise ValueError("Expected a coordinator, department or worker.")
+    if row.get("kind") != "coordinator":
+        raise ValueError("Register only the primary Coordinator.")
     if row.get("status") not in ("active", "paused", "inactive"):
         raise ValueError("Expected active, paused or inactive status.")
-    if row["kind"] == "worker":
-        if not isinstance(row.get("department"), str) or not ID.fullmatch(row["department"]):
-            raise ValueError("Workers require a department ID.")
-    elif "department" in row:
-        raise ValueError("Only workers have a parent department.")
 
 
 def _adopt(root, state, filename, features):
@@ -113,31 +113,18 @@ def _adopt(root, state, filename, features):
     project = payload["project"]
     if not isinstance(project, str) or Path(project) != Path(_project(root)):
         raise ValueError("Supply this project's absolute worktree path.")
-    if not isinstance(payload["members"], list) or not payload["members"]:
-        raise ValueError("Supply a nonempty members list.")
+    if not isinstance(payload["members"], list) or len(payload["members"]) != 1:
+        raise ValueError("Supply exactly one primary Coordinator.")
+    row = payload["members"][0]
+    _check_member(row)
+    key = row["id"]
+    require_role(features, key)
     members = _members(root, state)
-    seen = set()
-    for row in payload["members"]:
-        _check_member(row)
-        key = row["id"]
-        require_role(features, key)
-        if key in seen:
-            raise ValueError("Duplicate member in roster input.")
-        seen.add(key)
-        old = members.get(key)
-        if old and any(old.get(k) != row.get(k) for k in ("kind", "thread", "department")):
-            raise ValueError("Cannot silently replace an existing member identity.")
-        if not old or old["status"] != row["status"]:
-            members[key] = dict(row, registration=secrets.token_hex(16))
-    if len({key.casefold() for key in members}) != len(members):
-        raise ValueError("Member IDs must be unique regardless of case.")
-    if len({r["thread"].casefold() for r in members.values()}) != len(members):
-        raise ValueError("Each member requires a distinct thread.")
-    if sum(r["kind"] == "coordinator" for r in members.values()) > 1:
-        raise ValueError("Only one primary coordinator is supported.")
-    for row in members.values():
-        if row["kind"] == "worker" and members.get(row["department"], {}).get("kind") != "department":
-            raise ValueError("Unknown parent department.")
+    old = members.get(key)
+    if members and (not old or old.get("thread") != row["thread"]):
+        raise ValueError("Cannot silently replace the primary Coordinator.")
+    if not old or old["status"] != row["status"]:
+        members[key] = dict(row, registration=secrets.token_hex(16))
     state.setdefault("continuity", {"project": _project(root)})["members"] = members
 
 
@@ -146,15 +133,9 @@ def _active(row, features):
         return False
     try:
         require_role(features, row["id"])
-        require_role(features, row.get("department", ""))
     except ValueError:
         return False
     return True
-
-
-def _eligible(row, members, features):
-    parent = row.get("department")
-    return _active(row, features) and (not parent or _active(members[parent], features))
 
 
 def _changes(previous, inputs):
@@ -178,7 +159,7 @@ def delivery(root, state, recipient, features, *, snapshot=None):
         if any(key.casefold() == recipient.casefold() for key in members):
             raise ValueError("Use the exact registered recipient ID.")
         return None
-    if not _eligible(row, members, features):
+    if not _active(row, features):
         return {"recipient": recipient, "status": "deferred"}
     current, inputs = snapshot or _revision_inputs(root)
     if row.get("ack") == current:
@@ -196,7 +177,7 @@ def _report(root, state, features, snapshot=None):
     result = {"revision": current, "registered": len(members),
               "pending": [], "deferred": [], "acknowledged": []}
     for key, row in sorted(members.items()):
-        if not _eligible(row, members, features):
+        if not _active(row, features):
             result["deferred"].append(key)
         elif row.get("ack") == current:
             result["acknowledged"].append(key)
@@ -218,19 +199,17 @@ def health(root):
     return _report(root, read_state(root), enabled_features(root))
 
 
-def pending(root, worker_id):
-    members = _members(root, read_state(root))
-    row = next((r for key, r in members.items() if key.casefold() == worker_id.casefold()), None)
-    return bool(row and (row["id"] != worker_id or not _eligible(row, members, enabled_features(root))
-                         or row.get("ack") != revision(root)))
+def pending(root, worker_id, *, state=None):
+    """A registered primary must be current before dispatching any specialist."""
+    members = _members(root, read_state(root) if state is None else state)
+    if not members:
+        return False
+    key, row = next(iter(members.items()))
+    return ((key.casefold() == worker_id.casefold() and key != worker_id)
+            or not _active(row, enabled_features(root)) or row.get("ack") != revision(root))
 
 
-def require_current(root, worker_id):
-    if worker_id not in health(root)["acknowledged"]:
-        raise ValueError("An active member with a current host acknowledgment is required.")
-
-
-def _recommend(root, features, members):
+def _recommend(root, features):
     saved = profile(root) or {}
     signals = {
         "gameplay": ("ProjectSettings/ProjectVersion.txt", "project.godot"),
@@ -249,8 +228,7 @@ def _recommend(root, features, members):
             if role and direct(path):
                 wanted.add(role)
     wanted = (wanted or {"engineering"}) | (features & {"pm", "qa", "release"})
-    existing = {key.casefold() for key, row in members.items() if row["kind"] == "department"}
-    return {"suggested": sorted(wanted - existing), "reuse": sorted(wanted & existing)}
+    return {"suggested": sorted(wanted), "reuse": []}
 
 
 def run(root, argv):
@@ -268,7 +246,7 @@ def run(root, argv):
     features = enabled_features(root)
     require_feature(features, "orchestration")
     if args.action == "recommend":
-        result = _recommend(root, features, _members(root, read_state(root)))
+        result = _recommend(root, features)
     elif args.action in ("adopt", "ack"):
         if not initialized(root):
             raise ValueError("Initialize the project before registering host activity.")
@@ -281,7 +259,7 @@ def run(root, argv):
                 member = members.get(args.id)
                 snapshot = _revision_inputs(root)
                 current, inputs = snapshot
-                if not member or not _eligible(member, members, features) or args.revision != current:
+                if not member or not _active(member, features) or args.revision != current:
                     raise ValueError("Expected an active member and the current workflow revision.")
                 if args.receipt is not None and args.receipt != _receipt(member, current):
                     raise ValueError("Refresh receipt does not match this recipient and revision.")

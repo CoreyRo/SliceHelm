@@ -20,12 +20,12 @@ Each card is scoped through the normal interface. The latter two extend the basi
 
 ## Build and check
 
-Use [department routing](.agents/skills/department-delegation/SKILL.md) and the [verification stages](.agents/skills/verification-evidence/SKILL.md). For EXPORT-01.1 the department checks filtering and reports its evidence to QA. QA exercises the uncovered download path against the same fixture. When the special-character scenario changes, preserve unrelated filtering evidence.
+Use [specialist delegation](.agents/skills/department-delegation/SKILL.md) and the [verification stages](.agents/skills/verification-evidence/SKILL.md). For EXPORT-01.1 the developer checks filtering and reports the evidence to QA. QA exercises the uncovered download path against the same fixture. When the special-character scenario changes, preserve unrelated filtering evidence.
 
 At [closure](.agents/skills/slice-operations/references/close.md) link the [review record](Templates/Pull-Request.md) to [evidence](Templates/Evidence.md) and record a short [retrospective](Templates/Retrospective.md). Keep the next slice paused until authorized.
 
 ## Optional optimization
 
-The top-level [optimization-coordinator](.agents/skills/optimization-coordinator/SKILL.md) stays dormant until the owner explicitly activates it for a scoped goal. It can then coordinate all departments directly under existing capacity and ownership limits.
+The primary Coordinator uses [optimization-coordinator](.agents/skills/optimization-coordinator/SKILL.md) only when the owner explicitly activates it for a scoped goal. The Coordinator then assigns specialists directly under shared capacity and ownership limits.
 
 Use bounded hill climbing. Set a baseline, metric, minimum improvement, correctness constraints, and time or trial limit. Change one variable at a time and compare under matching conditions. Keep a candidate only if it clears the threshold and preserves every constraint. Revert only the experimental change otherwise. Stop at the goal, a plateau, or the limit, whichever comes first. Report the best verified result and return to dormancy. Existing QA and release rules still apply.

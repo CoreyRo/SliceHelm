@@ -8,7 +8,7 @@ from pathlib import Path
 from instructions import read
 from storage import prepare_state_directory, state_directory
 
-LIMITS = {"normal_workers": 4, "swarm_workers": 7}
+LIMITS = {"normal_workers": 10, "swarm_workers": 30}
 CHOICES = {"regression": ("slice", "milestone"), "evidence": ("fresh",),
            "communications": ("concise", "detailed")}
 
@@ -38,19 +38,17 @@ def load(root):
     return {} if raw is None else validate(json.loads(raw, object_pairs_hook=_unique))
 
 
-def check_staffing(root, workers, department, mode):
+def check_staffing(root, workers, mode, *, updating=False):
     values = load(root)
-    if not department:
-        if LIMITS.keys() & values.keys() or mode == "swarm":
-            raise ValueError("Specify --department for staffing limits.")
-        return
-    active = [row for row in workers if row["status"] == "active"]
-    if any(not row.get("department") for row in active):
-        raise ValueError("Resolve active claims without a department before applying staffing limits.")
-    count = sum(row["department"].casefold() == department.casefold() for row in active)
+    # Every new claim consumes the shared pool. Authorized Swarm expansion
+    # must not invalidate a Normal worker's existing reservation.
+    active = (row for row in workers if row["status"] == "active")
+    if updating and mode == "normal":
+        active = (row for row in active if row.get("staffing") != "swarm")
+    count = sum(1 for _ in active)
     key = mode + "_workers"
-    if count >= values.get(key, LIMITS[key]):
-        raise ValueError(f"Department staffing limit reached for {mode}.")
+    if count + (0 if updating else 1) > values.get(key, LIMITS[key]):
+        raise ValueError(f"Shared staffing limit reached for {mode}.")
 
 
 def require_current(root, event, current):
@@ -127,7 +125,7 @@ def guidance(root, role, operation):
     if lead or op in ("delegate", "delegation", "resume", "planning"):
         for key in LIMITS:
             if key in values:
-                parts.append(f"{key.split('_')[0]} cap {values[key]} per department.")
+                parts.append(f"{key.split('_')[0]} cap {values[key]} across all specialists.")
     if lead or role in ("qa", "quality-assurance") or op in (
             "verify", "verification", "regression", "closure", "merge", "qa handoff", "handoff"):
         if "regression" in values:

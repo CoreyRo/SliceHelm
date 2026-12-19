@@ -16,17 +16,17 @@ python -B .delivery-kit/runtime/kit.py policy set --clear regression --apply
 
 | JSON key | Allowed values | Effect |
 | --- | --- | --- |
-| `normal_workers` | Integer 0–4 | Limit concurrent execution workers in each department during Normal Work. |
-| `swarm_workers` | Integer 0–7 | Limit concurrent execution workers in each department during explicitly activated Swarm. |
+| `normal_workers` | Integer 0–10 | Limit total concurrent workers during Normal Work. |
+| `swarm_workers` | Integer 0–30 | Limit total concurrent workers during explicitly activated Swarm. |
 | `regression` | `slice`, `milestone` | Schedule remaining full regression at the chosen boundary. Keep required earlier checks, smoke, acceptance and release gates. |
 | `evidence` | `fresh` | Require evidence matching the current target. Reuse results already valid for that target. |
 | `communications` | `concise`, `detailed` | Adjust report detail within existing recipient, privacy and notification rules. |
 
 The CLI rejects unknown settings, duplicate keys and invalid types. Policy guidance applies only to enabled work. Read the policy directly when context delivery is unavailable. Keep any stricter owner, host or project requirements.
 
-With either staffing override, every `worker claim` needs a stable `--department` ID. Each department has its own cap excluding the coordinator. Resolve active legacy claims lacking a department before using named claims. Swarm claims also require `--staffing swarm --swarm-authorized` to acknowledge the owner's existing activation for that assignment. Each new claim defaults to Normal Work. A claim records a reservation and does not launch a worker.
+All temporary subagents share one pool excluding the primary Coordinator. The optional legacy `--department` argument is metadata only and never adds capacity. Claims default to Normal Work. When the owner explicitly requests Swarm, include `--staffing swarm --swarm-authorized` on each claim throughout that assignment. A claim records a reservation and does not launch a worker.
 
-Worker updates recheck the current cap, enabled roles, department, holds and registered worker acknowledgment. Stopping remains available when a worker cannot continue. For local `handoff ID`, concise reports keep worker identity and status while omitting claim details. Detailed reports add up to ten recent events for the requested scope. Neither choice sends messages.
+Worker updates recheck the current cap, enabled roles and holds. Stopping remains available when a worker cannot continue. For local `handoff ID`, concise reports keep worker identity and status while omitting claim details. Detailed reports add up to ten recent events for the requested scope. Neither choice sends messages.
 
 ## Enforce verification at completion
 

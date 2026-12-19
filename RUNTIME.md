@@ -59,7 +59,7 @@ Use `--blocked-by CARD` once per prerequisite when creating a card. `start`
 checks the exact parent ID, child plan and blockers before changing the parent
 status. It reports internal dependencies for sequencing and leaves all child
 statuses alone. A blocked start returns exit code 2 with the packet and reason.
-Verify integrated acceptance before marking the parent done. The example evidence path must refer to an actual recorded verdict. Follow [verification evidence](.agents/skills/verification-evidence/SKILL.md) for verification timing and [department delegation](.agents/skills/department-delegation/SKILL.md) for reporting and handoffs.
+Verify integrated acceptance before marking the parent done. The example evidence path must refer to an actual recorded verdict. Follow [verification evidence](.agents/skills/verification-evidence/SKILL.md) for verification timing and [specialist delegation](.agents/skills/department-delegation/SKILL.md) for reporting and handoffs.
 
 `handoff CARD` prints the local work packet. `handoff preview CARD` and
 `handoff reconcile CARD` plan an evidence-aware handoff for a chosen
@@ -78,6 +78,12 @@ directories, or named resource are rejected. `worker update WORKER --summary
 "Checkpoint"` records a handoff update. `worker stop WORKER --summary "Result"`
 releases claims. `activity` lists recent events and workers. If a worker goes
 silent, confirm it stopped before releasing its claim.
+
+All temporary subagents share [one pool](CAPACITY.md) excluding the Coordinator. Claims default to Normal Work (10 workers total). For explicitly requested Swarm (30 total), append `--staffing swarm --swarm-authorized` to each claim throughout the assignment. For example, use the following command for a ready card with an available write scope.
+
+```sh
+python -B .delivery-kit/runtime/kit.py worker claim dev --card EXPORT-02.1 --file export.py --summary "Respect the column selection" --staffing swarm --swarm-authorized
+```
 
 State writes use an exclusive directory lock and atomic replacement. In case
 of a crash that leaves `.delivery-kit/state.lock`, confirm all writers are
@@ -112,7 +118,7 @@ semantically overlapping items against tracker coverage before recording them.
 Feedback collection grants no implementation authority.
 
 QA records its observed result and evidence location, then routes failures
-directly to the department. PM updates the owning tracker and checks readback.
+directly to the responsible specialist. PM updates the owning tracker and checks readback.
 For local cards, `coordination receipt CARD review` verifies the recorded state
 and queues a status line. `coordination receipts` returns pending lines and a
 `through` cursor. Send only the lines to Coordinator. After delivery, acknowledge
@@ -143,7 +149,7 @@ external release status from a local record.
 
 ## Operational context
 
-For registered workers pass `--recipient ID` on context requests. Handle [pending updates](CONTINUITY.md) before dispatch. Defer paused workers. A receipt identifies a delivery and requires confirmation from the recipient before acknowledgment.
+Follow [continuity](CONTINUITY.md) to check current instructions, ownership and holds before dispatch. Use a scoped brief for each specialist.
 
 Use `context sync` for incremental changes and `context sync --verify-all` to recheck all approved content after a restore or suspected timestamp mismatch. Read-only requests never initiate maintenance.
 

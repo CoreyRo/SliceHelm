@@ -38,7 +38,7 @@ class ContinuityTests(unittest.TestCase):
         return json.loads(output.getvalue())
 
     def adopt(self, rows=None):
-        payload = {"project": str(self.root), "members": self.rows if rows is None else rows}
+        payload = {"project": str(self.root), "members": self.rows[:1] if rows is None else rows}
         (self.root / "roster.json").write_text(json.dumps(payload))
         return self.cli("adopt", "--file", "roster.json")
 
@@ -48,17 +48,15 @@ class ContinuityTests(unittest.TestCase):
     def test_plan_and_receipts_preserve_work(self):
         before = storage.read_state(self.root)
         report = self.adopt()
-        self.assertEqual(report["pending"], ["dev", "main", "web"])
-        self.assertEqual(report["deferred"], ["paused", "qa"])
-        self.assertFalse(continuity.pending(self.root, "other"))
+        self.assertEqual(report["pending"], ["main"])
+        self.assertEqual(report["deferred"], [])
         self.assertTrue(continuity.pending(self.root, "dev"))
-        for member in ("other", "paused", "qa"):
+        for member in ("other", "paused", "qa", "dev"):
             with self.assertRaises(ValueError):
                 self.ack(member, report["revision"])
-        updated = self.ack("dev", report["revision"])
-        self.assertEqual(updated["acknowledged"], ["dev"])
+        updated = self.ack("main", report["revision"])
+        self.assertEqual(updated["acknowledged"], ["main"])
         self.assertFalse(continuity.pending(self.root, "dev"))
-        continuity.require_current(self.root, "dev")
         timestamp = self.state.stat().st_mtime_ns
         self.assertEqual(updated, self.adopt())
         self.assertEqual(updated, self.cli())
@@ -70,7 +68,7 @@ class ContinuityTests(unittest.TestCase):
         (self.root / "AGENTS.md").write_text("new instructions")
         self.assertTrue(continuity.pending(self.root, "dev"))
         with self.assertRaises(ValueError):
-            self.ack("dev", report["revision"])
+            self.ack("main", report["revision"])
 
     def test_revision_tracks_sources_only(self):
         previous = continuity.revision(self.root)
@@ -90,10 +88,10 @@ class ContinuityTests(unittest.TestCase):
 
     def test_reactivation_drops_old_receipt(self):
         rev = self.adopt()["revision"]
-        self.ack("dev", rev)
-        self.adopt([dict(self.rows[2], status="paused")])
+        self.ack("main", rev)
+        self.adopt([dict(self.rows[0], status="paused")])
         self.assertTrue(continuity.pending(self.root, "dev"))
-        self.assertIn("dev", self.adopt([self.rows[2]])["pending"])
+        self.assertIn("main", self.adopt([self.rows[0]])["pending"])
 
     def test_workflow_claim_checks_registered_recipient_first(self):
         self.adopt()
@@ -101,7 +99,7 @@ class ContinuityTests(unittest.TestCase):
         workflow.register(parser.add_subparsers(dest="command"))
         args = parser.parse_args(["worker", "claim", "dev", "--card", "A", "--file", "a",
                                   "--summary", "write"])
-        with self.assertRaisesRegex(ValueError, "Refresh the registered worker"):
+        with self.assertRaisesRegex(ValueError, "Refresh the primary Coordinator"):
             workflow.execute(self.root, args)
         self.assertEqual(storage.read_state(self.root)["workers"], [])
 
@@ -112,22 +110,56 @@ class ContinuityTests(unittest.TestCase):
                     dict(self.rows[2], id="new"), dict(self.rows[2], id="new", thread="new", department="none"),
                     dict(self.rows[0], id="main2", thread="other")):
             with self.assertRaises(ValueError):
-                self.adopt([dict(self.rows[2], status="paused"), row])
+                self.adopt([row])
             self.assertEqual(before, self.state.read_bytes())
 
-    def test_refresh_delta_and_claim_aliases(self):
-        rev = self.adopt()["revision"]
-        self.assertTrue(continuity.pending(self.root, "DEV"))
-        self.ack("dev", rev)
+    def claim(self, worker):
         parser = argparse.ArgumentParser()
         workflow.register(parser.add_subparsers(dest="command"))
-        args = parser.parse_args(["worker", "claim", "dev", "--department", "other",
+        args = parser.parse_args(["worker", "claim", worker, "--department", "web",
                                   "--card", "A", "--file", "a", "--summary", "write"])
-        with self.assertRaisesRegex(ValueError, "Department must match"):
-            workflow.execute(self.root, args)
+        workflow.execute(self.root, args)
+
+    def test_unregistered_direct_claim(self):
+        with storage.locked_state(self.root) as state:
+            state["issues"].append(dict(id="A", milestone="M"))
+        self.claim("dev")
+        state = storage.read_state(self.root)
+        self.assertNotIn("continuity", state)
+        self.assertEqual(state["workers"][0]["id"], "dev")
+
+    def test_upgrade_retires_routing_preserving_active_work(self):
+        self.adopt()
+        with storage.locked_state(self.root) as state:
+            state["continuity"]["members"].update({row["id"]: row for row in self.rows[1:]})
+            state["coordination"] = {"checkpoints": {"A": {"holds": ["owner"]}}}
+            state["tasks"] = {"B": {"smoke": "passed", "qa": "pending"}}
+            state["workers"].append(dict(id="existing", department="web", status="active", files=["b"], resources=[]))
+            state["issues"].append(dict(id="A", milestone="M"))
+        before = storage.read_state(self.root)
+        report = self.cli("plan")
+        self.assertEqual(report["pending"], ["main"])
+        self.assertIsNone(continuity.delivery(self.root, before, "dev", {"orchestration"}))
+        self.assertEqual(storage.read_state(self.root), before)
+        self.ack("main", report["revision"])
+        after = storage.read_state(self.root)
+        self.assertEqual(list(after.pop("continuity")["members"]), ["main"])
+        before.pop("continuity")
+        self.assertEqual(before, after)
+        with self.assertRaisesRegex(ValueError, "Explicit hold"):
+            self.claim("dev")
+        with storage.locked_state(self.root) as state:
+            state["coordination"]["checkpoints"]["A"]["holds"].clear()
+        for alias in ("main", "MAIN"):
+            with self.assertRaises(ValueError):
+                self.claim(alias)
+        self.claim("dev")
         (self.root / "AGENTS.md").write_text("new policy")
-        update = next(u for u in self.cli()["updates"] if "dev" in u["recipients"])
+        update, = self.cli()["updates"]
+        self.assertEqual(update["recipients"], ["main"])
         self.assertEqual(update["changed"], ["AGENTS.md"])
+        with self.assertRaisesRegex(ValueError, "Refresh"):
+            self.claim("other")
 
     def test_copied_worktree_is_not_authority(self):
         self.adopt()
@@ -149,13 +181,13 @@ class ContinuityTests(unittest.TestCase):
         self.assertIn("web", self.cli("recommend")["suggested"])
         self.assertEqual(before, self.state.read_bytes())
         self.adopt()
-        self.assertIn("web", self.cli("recommend")["reuse"])
+        self.assertEqual(self.cli("recommend")["reuse"], [])
         settings = dict(mode="orchestrator", tracker="markdown", github="off", dashboard="off",
                         mcp="off", graphrag="defer", qa_merge="off")
         prefs = self.directory / "preferences.json"
         prefs.write_text(json.dumps(settings))
-        self.assertNotIn("qa", self.cli("recommend")["reuse"])
-        with self.assertRaisesRegex(ValueError, "qa is disabled"):
+        self.assertNotIn("qa", self.cli("recommend")["suggested"])
+        with self.assertRaisesRegex(ValueError, "primary Coordinator"):
             self.adopt([dict(self.rows[4], status="active")])
         prefs.write_text(json.dumps(dict(settings, mode="custom", features=[])))
         with self.assertRaisesRegex(ValueError, "orchestration is disabled"):

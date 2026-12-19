@@ -18,13 +18,13 @@ Use the installed CLI from the target project. For example, `python -B .delivery
 | --- | --- |
 | Adoption | Review `adopt` and use `adopt --apply` to refresh the private profile after structural changes. No automatic chat or database imports. |
 | Instructions | Follow [instruction reconciliation](RECONCILIATION.md). Use `instructions audit`, `instructions explain` and `instructions verify`. Preserve unclassified prose and ask about incompatible owner rules. |
-| Team | Follow [continuity](CONTINUITY.md). Use `refresh recommend`, confirm the host identities and reuse compatible roles. Use `refresh plan` for the roster. Returning members receive their refresh through `context get-context --recipient ID`. Wait for confirmed acknowledgment at a safe checkpoint. Leave all holds intact. |
+| Team | Follow [continuity](CONTINUITY.md). The primary Coordinator assigns specialists as needed and checks scope and current instructions before reusing a worker. Leave all holds intact. |
 | Tracker | Verify existing card and milestone links in the approved tracker. Keep externally managed tasks with the owner when Kanban is disabled. |
 | Knowledge | Follow [knowledge adoption](KNOWLEDGE.md). Preview [compatible sources](MIGRATION.md) and approve the exact import. Run `context sync` for changes or `context sync --verify-all` for an integrity audit. Check original source, decision status, search results and citation paths. Do not assume old embeddings or graph relationships are compatible. |
 | Health | Review `doctor`, `optimize` and `context get-index-health`. After an approved refresh, verify a known query and a negative example. [Diagnostics](DIAGNOSTICS.md) explains optional local counters. |
 | MCP | With MCP enabled, `doctor --probe-mcp` starts the current TeamStaq runtime in isolated stdio mode and checks its handshake and tool names. It never runs arbitrary commands from configuration. Verify host connectivity separately before relying on it. |
 
-The host must be able to find and contact existing chats. If it cannot, keep their identities and assignments pending. A workflow update is never proof of delivery or permission to create a competing worker.
+If previous worker activity is unclear, preserve the assignment and resolve ownership before allowing another writer into that scope.
 
 ## Multiple machines
 

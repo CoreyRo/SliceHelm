@@ -255,15 +255,10 @@ def _claim(root, state, args, features):
 
     if not ID.fullmatch(args.id) or any(not ID.fullmatch(resource) for resource in args.resource):
         raise ValueError("Use simple IDs for workers and resources.")
-    if continuity.pending(root, args.id):
-        raise ValueError("Refresh the registered worker before claiming work.")
-    registered = state.get("continuity", {}).get("members", {}).get(args.id)
-    if registered:
-        if registered["kind"] != "worker":
-            raise ValueError("Only a registered execution worker can claim work.")
-        if args.department and args.department != registered["department"]:
-            raise ValueError("Department must match the adopted worker.")
-        args.department = registered["department"]
+    if continuity.pending(root, args.id, state=state):
+        raise ValueError("Refresh the primary Coordinator before claiming work.")
+    if args.id in continuity._members(root, state):
+        raise ValueError("The primary Coordinator cannot claim specialist work.")
     roles = require_role(features, args.id)
     if args.department:
         if not ID.fullmatch(args.department):
@@ -271,7 +266,7 @@ def _claim(root, state, args, features):
         roles |= require_role(features, args.department)
     if (args.staffing == "swarm") != args.swarm_authorized:
         raise ValueError("Swarm requires explicit owner authority for this assignment and --swarm-authorized.")
-    policy.check_staffing(root, state["workers"], args.department, args.staffing)
+    policy.check_staffing(root, state["workers"], args.staffing)
     scope = args.card or args.task
     require_released(state, scope)
     if args.task:
@@ -297,9 +292,10 @@ def _claim(root, state, args, features):
     worker = {
         "id": args.id, "card": scope, "status": "active", "files": files,
         "resources": resources, "updatedAt": now(), "summary": _bounded(args.summary),
+        "staffing": args.staffing,
     }
     if args.department:
-        worker.update(department=args.department, staffing=args.staffing)
+        worker["department"] = args.department
     state["workers"] = [row for row in state["workers"] if row["id"] != args.id]
     state["workers"].append(worker)
     event(state, "worker_claimed", scope, worker=args.id)
@@ -312,16 +308,14 @@ def _worker_update(root, state, args, features):
     for worker in state["workers"]:
         if worker["id"] == args.id and worker["status"] == "active":
             if args.action != "stop":
-                if continuity.pending(root, args.id):
-                    raise ValueError("Refresh the registered worker before updating work.")
+                if continuity.pending(root, args.id, state=state):
+                    raise ValueError("Refresh the primary Coordinator before updating work.")
+                if args.id in continuity._members(root, state):
+                    raise ValueError("Stop and reclaim work with a specialist ID.")
                 department = worker.get("department")
-                registered = state.get("continuity", {}).get("members", {}).get(args.id)
-                if registered and (registered["kind"] != "worker" or registered["department"] != department):
-                    raise ValueError("Stop and reclaim work under the registered department.")
                 if department:
                     require_role(features, department)
-                policy.check_staffing(root, [row for row in state["workers"] if row is not worker],
-                                      department, worker.get("staffing", "normal"))
+                policy.check_staffing(root, state["workers"], worker.get("staffing", "normal"), updating=True)
                 require_released(state, worker["card"])
                 require_role(features, args.id)
                 if worker["card"] in state.get("tasks", {}):
@@ -362,13 +356,14 @@ def task_report(state, task_id, features):
 def handoff(state, card_id):
     result = packet(state, card_id)
     card_ids = {card_id, *(row['id'] for row in result['cards'])}
+    workers = [worker for worker in state["workers"] if worker["card"] in card_ids]
     return {
         "slice": card_id,
         "status": result["slice"]["status"],
         "acceptance": result["slice"]["acceptance"],
         "cardStatus": {row["id"]: row["status"] for row in result["cards"]},
         "blockers": result["blockers"],
-        "workers": [worker for worker in state["workers"] if worker["card"] in card_ids][-10:],
+        "workers": [worker for worker in workers[:-10] if worker["status"] == "active"] + workers[-10:],
     }
 
 
@@ -420,7 +415,7 @@ def register(parsers):
     workers = parsers.add_parser("worker", help="reserve and release work").add_subparsers(dest="action", required=True)
     claim = workers.add_parser("claim")
     claim.add_argument("id")
-    claim.add_argument("--department")
+    claim.add_argument("--department", help="Optional specialist role for feature checks")
     claim.add_argument("--staffing", default="normal", choices=("normal", "swarm"))
     claim.add_argument("--swarm-authorized", action="store_true",
                        help="Confirm existing owner activation for this assignment only")

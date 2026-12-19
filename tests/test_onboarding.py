@@ -37,6 +37,11 @@ class OnboardingTests(unittest.TestCase):
                 self.assertEqual((target / install.PROJECT_KIT / "plugin" / skill).read_bytes(), canonical)
             for instructions in (result.stdout, setup.read_text(encoding="utf-8")):
                 policy = " ".join(instructions.split())
+                self.assertIn("Use one Coordinator chat for the project.", policy)
+                self.assertIn("Only with orchestration enabled, the Coordinator delegates directly "
+                              "to specialist subagents on demand.", policy)
+                self.assertNotIn("verified roster refresh", policy)
+                self.assertNotIn("Keep the existing Coordinator and department ownership", policy)
                 self.assertIn("May QA merge eligible PRs after required checks pass? No (default) or Yes.", policy)
                 self.assertIn("Use --qa-merge on only with GitHub on and an explicit Yes from the owner.", policy)
                 self.assertIn("Missing qa_merge means off.", policy)
