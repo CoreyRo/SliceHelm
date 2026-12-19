@@ -2,6 +2,8 @@
 
 TeamStaq's context compiler can augment keyword retrieval with local BGE embeddings. Semantic retrieval is optional and applies only to eligible indexed passages. Required rules, source authority, explicit dependencies and acceptance gates remain deterministic.
 
+With a configured local model, adaptive retrieval skips embedding calls for strong keyword matches. Use `--retrieval hybrid` to request both routes or `--retrieval keyword` to skip vectors. Adaptive retrieval never enables a provider.
+
 ## Prepare the local model
 
 Use a Python environment with optional packages `numpy`, `onnxruntime` (CPU), `tokenizers>=0.21,<1` and `sqlite-vec==0.1.9`. These support the tested local BGE model; the tokenizers 1.0 API is incompatible with the current encoder. Installation of these packages and obtaining model files are separate opt-in actions. The runtime never installs packages or downloads models. In an approved, isolated environment, install the optional dependencies with:

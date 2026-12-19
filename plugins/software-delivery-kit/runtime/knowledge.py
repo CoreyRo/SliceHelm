@@ -1,6 +1,7 @@
 """Bounded project knowledge and optional Microsoft GraphRAG commands."""
 
 import argparse
+import ast
 import hashlib
 import json
 import os
@@ -202,6 +203,53 @@ def search(root, query, limit=5):
             continue
         for match in ranked_matches(dict(fresh_entries(base, {path: entry})), query):
             results.append(match)
+            if len(results) == limit:
+                return results
+    return results
+
+
+def declarations(text, name):
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError):
+        return
+    stack = [(tree, "")]
+    while stack:
+        node, parent = stack.pop()
+        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            qualified = f"{parent}.{node.name}" if parent else node.name
+            if name == qualified or ("." not in name and name == node.name):
+                yield node, qualified
+            parent = qualified
+        stack.extend((child, parent) for child in reversed(list(ast.iter_child_nodes(node))))
+
+
+def symbol(root, name, limit=5):
+    """Locate exact Python declaration names in current, explicitly indexed sources."""
+    check_query(name)
+    if not all(part.isidentifier() for part in name.split(".")):
+        raise ValueError("Supply an identifier or dotted lexical declaration name.")
+    if type(limit) is not int or not 1 <= limit <= 20:
+        raise ValueError("Limit must be between 1 and 20.")
+    base = root_path(root)
+    entries = read_index(state_directory(base))
+    results = []
+    for path, entry in sorted(entries.items()):
+        if Path(path).suffix.casefold() != ".py":
+            continue
+        matches = list(declarations(entry["text"], name))
+        if not matches or not list(fresh_entries(base, {path: entry})):
+            continue
+        lines = entry["text"].splitlines()
+        for node, qualified in matches:
+            start = node.lineno
+            end = node.end_lineno
+            excerpt = "\n".join(lines[start - 1:min(end, start + 7)])[:MAX_QUERY + 120]
+            kind = ("class" if isinstance(node, ast.ClassDef) else
+                    "async-function" if isinstance(node, ast.AsyncFunctionDef) else "function")
+            results.append({"path": path, "symbol": qualified, "kind": kind,
+                            "line": start, "end_line": start + len(excerpt.splitlines()) - 1,
+                            "declaration_end_line": end, "revision": entry["digest"], "text": excerpt})
             if len(results) == limit:
                 return results
     return results
@@ -441,6 +489,9 @@ def run(root, args):
     search_parser = commands.add_parser("search")
     search_parser.add_argument("query")
     search_parser.add_argument("--limit", type=int, default=5)
+    symbol_parser = commands.add_parser("symbol")
+    symbol_parser.add_argument("name")
+    symbol_parser.add_argument("--limit", type=int, default=5)
     for name in ("graph-index", "graph-query"):
         graph = commands.add_parser(name)
         graph.add_argument("--executable", required=True)
@@ -467,6 +518,8 @@ def run(root, args):
         result = graph_prepare(root, options.paths)
     elif options.command == "graph-archive":
         result = graph_archive(root)
+    elif options.command == "symbol":
+        result = symbol(root, options.name, options.limit)
     else:
         result = search(root, options.query, options.limit)
     print(json.dumps(result, ensure_ascii=True, indent=2))

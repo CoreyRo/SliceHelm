@@ -12,7 +12,7 @@ from tempfile import NamedTemporaryFile
 sys.dont_write_bytecode = True
 SOURCE_ROOT = Path(__file__).absolute().parents[1]
 sys.path.insert(0, str(SOURCE_ROOT))
-from install import COMPANION, INSTRUCTIONS, InstallError, inspect_path, _source_files, _validate_close_reference, _validate_workflow
+from install import audit_instructions, COMPANION, INSTRUCTIONS, InstallError, inspect_path, _source_files, _validate_close_reference, _validate_workflow
 
 
 PLUGIN_ROOTS = (Path("plugins/teamstaq"), Path("plugins/software-delivery-kit"))
@@ -177,6 +177,8 @@ def main(argv=None, *, source=SOURCE_ROOT):
     args = parser.parse_args(argv)
     try:
         changes = _plan(source, args.baseline, args.target)
+        runtime = SOURCE_ROOT / _plugin_root(SOURCE_ROOT) / "runtime/kit.py"
+        audit_instructions(runtime, args.target.absolute())
         for change in changes:
             relative = change.destination.relative_to(args.target.absolute()).as_posix()
             suffix = f" ({change.detail})" if change.detail else ""

@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "plugins/software-delivery-kit/runtime"))
 import context_compiler
 import context_store
-from context import MANAGED_SKILLS
+from context import MANAGED_SKILLS, KERNEL, deliver_context
 
 BRIEF = """# LOGIN-01
 Build a responsive sign-in page for an existing application. Use the existing
@@ -60,6 +60,7 @@ def benchmark(encode):
             context_store.sync(db, root, list(paths.values()))
             # Both sides count passage bodies only. Never count an earlier
             # packet twice inside a single handoff or include future steps.
+            retained = {}
             prior = {}
             rows = []
             for name, role, operation, skills, task in STAGES:
@@ -78,12 +79,109 @@ def benchmark(encode):
                         prior.setdefault(row[0], None)
                 manual = len(encode("\n".join(prior)))
                 scoped = len(encode("\n".join(p["text"] for p in result["passages"])))
-                rows.append({"stage": name, "manual": manual, "teamstaq": scoped})
+                receipt, previous = retained.get(role, (None, []))
+                packet = deliver_context(result, root, role, retained=receipt)
+                sent = packet["passages"]
+                if packet.get("kernelReused"):
+                    if previous + sent != result["passages"]:
+                        raise ValueError(f"Incomplete reconstructed context for {name}")
+                else:
+                    retained[role] = (packet["kernelReceipt"], [p for p in sent if p["path"] in KERNEL])
+                reused = len(encode("\n".join(p["text"] for p in sent)))
+                rows.append({"stage": name, "manual": manual, "teamstaq": scoped, "returning": reused})
             return rows
+
+
+# Authored examples, never represented as output from a live model.
+# Use identical visible messages to isolate what the workflow adds.
+CHAT = [
+    ("Can you build me a login page? Make the task cards too, do QA and tell me what's ready. "
+     "We already have sign-in. Keep it simple and make it work on my phone.",
+     """Draft board
+LOGIN-1 Form | To do | Email and password have labels and fit a phone screen.
+LOGIN-2 Sign-in | To do | Open the dashboard on success. Show an error and allow retry on failure.
+LOGIN-3 QA | To do | Check double clicks, offline retry, keyboard navigation and error announcements.
+I'll leave deployment to you. How does the app sign people in?"""),
+    ("It has signIn(email, password) in auth.js. It returns true if it works. Send them to /dashboard.",
+     """Save this as login.html beside auth.js.
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in</title>
+<style>
+body { font: 1rem system-ui; margin: 2rem auto; max-width: 24rem; padding: 1rem }
+form { display: grid; gap: .75rem }
+input, button { font: inherit; padding: .8rem; min-width: 0 }
+</style>
+<main>
+<h1>Sign in</h1>
+<form>
+  <label for="email">Email</label>
+  <input id="email" type="email" autocomplete="username" required>
+  <label for="password">Password</label>
+  <input id="password" type="password" autocomplete="current-password" required>
+  <button>Sign in</button>
+  <p role="alert"></p>
+</form>
+</main>
+<script type="module" src="login.js"></script>
+</html>"""),
+    ("Ok hook it up.", """Save this as login.js.
+import { signIn } from './auth.js'
+const form = document.querySelector('form')
+const button = form.querySelector('button')
+const error = form.querySelector('[role=alert]')
+form.onsubmit = async event => {
+  event.preventDefault()
+  if (button.disabled) return
+  button.disabled = true
+  error.textContent = ''
+  try {
+    const ok = await signIn(form.querySelector('#email').value.trim(),
+                            form.querySelector('#password').value)
+    if (ok) {
+      location.assign('/dashboard')
+      return
+    }
+    error.textContent = 'Check your email and password and try again.'
+  } catch {
+    error.textContent = 'Could not sign in. Check your connection and retry.'
+  }
+  button.disabled = false
+}"""),
+    ("What happens if I tap twice or lose my connection?",
+     "Code review: the button locks during sign-in. Both rejection and a network exception unlock it. "
+     "Try a slow request and confirm one submission, then go offline, retry online and check the redirect. "
+     "I haven't run these checks."),
+    ("Do the QA too. Can someone use it without a mouse?",
+     "Static review: the labels match the inputs, the form supports Enter and errors use a live alert. "
+     "Browser QA is pending. Tab through the form, submit with Enter and confirm a screen reader announces "
+     "the error once. Check for horizontal scrolling at 320px."),
+    ("Update my cards and write a short release note.",
+     "LOGIN-1 and LOGIN-2: drafted, awaiting browser checks. LOGIN-3: blocked on a running app. "
+     "Draft release note: Added mobile sign-in with dashboard redirect and retry messages. "
+     "No release approved or deployed."),
+]
+
+
+def compare_chat(encode):
+    rows = benchmark(encode)
+    prompts = replies = extra = 0
+    for (prompt, reply), row in zip(CHAT, rows, strict=True):
+        prompts += len(encode(prompt))
+        replies += len(encode(reply))
+        extra += row["returning"]
+    return {"prompts": prompts, "replies": replies, "instructions": extra,
+            "bare": prompts + replies, "teamstaq": prompts + replies + extra}
 
 
 if __name__ == "__main__":
     import tiktoken
-    rows = benchmark(tiktoken.get_encoding("o200k_base").encode_ordinary)
+    encode = tiktoken.get_encoding("o200k_base").encode_ordinary
+    if sys.argv[1:] == ["--chat"]:
+        print(json.dumps(compare_chat(encode), indent=2))
+        sys.exit()
+    rows = benchmark(encode)
     print(json.dumps({"stages": rows, "total": {k: sum(r[k] for r in rows)
-                                               for k in ("manual", "teamstaq")}}, indent=2))
+                                               for k in ("manual", "teamstaq", "returning")}}, indent=2))

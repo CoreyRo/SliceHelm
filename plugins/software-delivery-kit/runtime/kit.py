@@ -15,7 +15,7 @@ from preferences import enabled_features, read_preferences
 from storage import initialized, locked_state, read_state
 from workflow import execute, packet, register, require_feature, summary
 
-MODULES = ("context", "coordination", "dashboard", "knowledge", "integrations", "evidence")
+MODULES = ("instructions", "context", "coordination", "dashboard", "knowledge", "integrations", "evidence")
 COMMAND_MODULES = {name: name for name in MODULES} | {"build-cache": "build_cache"}
 PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
 MAX_FRAME = 64 * 1024
@@ -70,7 +70,7 @@ def _available_tools(root):
     return names
 
 
-def _tool_call(root, params):
+def _tool_call(root, params, session=None):
     if root is None or not initialized(root):
         raise ValueError("Launch MCP with an explicitly approved, initialized project root.")
     name = params.get("name")
@@ -90,7 +90,7 @@ def _tool_call(root, params):
         if not isinstance(value, str) or not value.strip() or len(value) > specification["maxLength"]:
             raise ValueError(f"Invalid argument: {key}.")
     if name in operational.TOOLS:
-        return operational.query(root, name, args, model_dir=os.environ.get("TEAMSTAQ_MODEL_DIR"))
+        return operational.query(root, name, args, model_dir=os.environ.get("TEAMSTAQ_MODEL_DIR"), session=session)
     if name == "search":
         knowledge = importlib.import_module("knowledge")
         return knowledge.search(root, args["query"], limit=5)
@@ -114,7 +114,7 @@ def _tool_catalog(root=None):
 
 
 def _write_message(message):
-    payload = json.dumps(message, ensure_ascii=True).encode("ascii")
+    payload = json.dumps(message, ensure_ascii=True, separators=(",", ":")).encode("ascii")
     sys.stdout.buffer.write(payload + b"\n")
     sys.stdout.buffer.flush()
 
@@ -124,6 +124,7 @@ def _error(request_id, code, message):
 
 
 def mcp(root):
+    session = {}
     while True:
         raw = sys.stdin.buffer.readline(MAX_FRAME + 1)
         if not raw:
@@ -180,8 +181,8 @@ def mcp(root):
                     }
                     _write_message({"jsonrpc": "2.0", "id": request_id, "result": result})
                     continue
-                data = json.dumps(_tool_call(root, params), ensure_ascii=True)
-                if len(data) > MAX_RESULT:
+                data = json.dumps(_tool_call(root, params, session), ensure_ascii=False, separators=(",", ":"))
+                if len(data.encode("utf-8")) > MAX_RESULT:
                     raise ValueError("Result exceeds the size limit.")
                 result = {"content": [{"type": "text", "text": data}], "isError": False}
             except (ImportError, OSError, ValueError, KeyError, TypeError, sqlite3.Error, RecursionError):
@@ -268,7 +269,10 @@ def main(argv=None):
                     print(f"Local context unavailable ({exc}). Read project Markdown directly.", file=sys.stderr)
             result = {"initialized": True, "exampleAdded": new and example}
         elif args.command == "doctor":
+            import instructions
+            plan = instructions.analyze(instructions.snapshot(root), read_preferences(root / ".delivery-kit/preferences.json"))
             result = {
+                "instructions": {key: len(plan[key]) for key in ("omitted", "review")},
                 "python": ".".join(map(str, sys.version_info[:3])),
                 "initialized": initialized(root),
                 "optionalCommands": {tool: bool(shutil.which(tool)) for tool in ("git", "gh", "graphrag")},

@@ -201,7 +201,7 @@ class Index:
         self.kernels = {
             row["id"] for row in self.documents.values()
             if row["path"].replace("\\", "/").casefold() in
-            {"agents.md", "agents.software-delivery-kit.md"}
+            {"agents.override.md", "agents.md", "agents.software-delivery-kit.md"}
         }
         self.by_key = {}
         for row in self.documents.values():
@@ -371,12 +371,36 @@ def ranked_ids(keyword_ids, vector_ids):
     return sorted(score, key=lambda chunk_id: (-score[chunk_id], chunk_id))
 
 
+def keyword_terms(text):
+    return dict.fromkeys(term for term in re.findall(r"\w+", text.casefold()) if term not in STOP_WORDS)
+
+
+def use_vectors(db, task):
+    """Skip local inference only for a strong lexical match covering every clause."""
+    terms = keyword_terms(task)
+    query = " ".join(terms)
+    if len(terms) < 3 or len(query) > 500:
+        return True
+    clauses = [set(keyword_terms(part)) for part in re.split(r"\b(?:and|or|then|also)\b|[;.!?\n]", task, flags=re.I)]
+    for chunk_id in context_store.search(db, query, limit=20):
+        # Standing rules and routed procedures may never enter optional search.
+        row = db.execute(
+            "SELECT c.text FROM chunks c JOIN documents d ON c.document_id=d.id "
+            "WHERE c.id=? AND d.path NOT LIKE '.agents/skills/%' "
+            "AND NOT EXISTS (SELECT 1 FROM rules r WHERE r.document_id=d.id)", (chunk_id,)
+        ).fetchone()
+        if row:
+            hits = terms.keys() & keyword_terms(row[0]).keys()
+            if len(hits) >= 3 and 3 * len(hits) >= 2 * len(terms) and all(
+                    hits & clause for clause in clauses if clause):
+                return False
+    return True
+
+
 def retrieval_candidates(db, task, vector_ids, excluded_docs):
     """Filter incidental keyword hits and bound semantic-only exploration."""
-    terms = {term for term in re.findall(r"\w+", task.casefold()) if term not in STOP_WORDS}
-    query = " ".join(dict.fromkeys(
-        term for term in re.findall(r"\w+", task.casefold()) if term in terms
-    ))[:500]
+    terms = keyword_terms(task).keys()
+    query = " ".join(terms)[:500]
     keyword_ids = context_store.search(db, query, limit=20) if query else []
     vector_ids = list(dict.fromkeys(vector_ids))
     records = {}

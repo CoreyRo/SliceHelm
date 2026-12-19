@@ -5,6 +5,13 @@ from scripts import benchmark_login as login
 
 
 class LoginBenchmarkTests(unittest.TestCase):
+    def test_chat_counts_shared_messages_once(self):
+        result = login.compare_chat(str.encode)
+        self.assertEqual(len(login.CHAT), 6)
+        self.assertEqual(result["bare"], sum(len(s.encode()) for turn in login.CHAT for s in turn))
+        self.assertGreater(result["instructions"], 0)
+        self.assertEqual(result["teamstaq"], result["bare"] + result["instructions"])
+
     def test_role_obligations_and_context_size(self):
         compile_context = login.context_compiler.compile_context
         packets = {}
@@ -18,6 +25,8 @@ class LoginBenchmarkTests(unittest.TestCase):
         with patch.object(login.context_compiler, "compile_context", capture):
             rows = login.benchmark(str.encode)
         self.assertEqual(len(rows), 6)
+        self.assertEqual([r["returning"] < r["teamstaq"] for r in rows],
+                         [False, False, True, True, False, True])
         for row in rows:
             self.assertLessEqual(row["teamstaq"], row["manual"], row["stage"])
         for stage in ("task_completed", "ready_for_review"):

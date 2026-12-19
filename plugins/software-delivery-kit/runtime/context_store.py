@@ -230,7 +230,7 @@ def frontmatter(text):
 
 
 def document_metadata(relative, text):
-    kernel = relative in {"AGENTS.md", "AGENTS.software-delivery-kit.md"}
+    kernel = relative in {"AGENTS.override.md", "AGENTS.md", "AGENTS.software-delivery-kit.md"}
     meta, body_start = frontmatter(text) if relative.lower().endswith(".md") and not kernel else ({}, 0)
     parts = relative.split("/")
     inferred_skill = len(parts) == 4 and parts[:2] == [".agents", "skills"] and parts[-1] == "SKILL.md"
@@ -238,7 +238,7 @@ def document_metadata(relative, text):
     if kernel:
         kind = "rule"
         meta["mandatory"] = "true"
-        default_authority = 100 if relative == "AGENTS.md" else 90
+        default_authority = 110 if relative == "AGENTS.override.md" else 100 if relative == "AGENTS.md" else 90
     elif inferred_skill or kind == "skill":
         kind, default_authority = "skill", 50
     elif kind == "rule" or any(field in meta for field in ("roles", "triggers", "mandatory")):
