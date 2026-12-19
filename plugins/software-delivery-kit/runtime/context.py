@@ -105,7 +105,7 @@ def evidence(state, scope):
             "qa": {key: val for key, val in state.get("coordination", {}).get("qa", {}).items() if key in ids}}
 
 
-def live_context(state, scope):
+def live_context(state, scope, *, linear=False):
     checkpoints = state.get("coordination", {}).get("checkpoints", {})
     if not scope:
         return {"heldScopes": [key for key, cp in checkpoints.items() if cp.get("holds")]}
@@ -117,10 +117,23 @@ def live_context(state, scope):
             raise ValueError("Circular card hierarchy.")
         seen.add(parent)
         parent = cards[parent]["parentId"]
-    rows = coordination.register(state, parent, [scope] if parent != scope else None)
+    # A Linear issue need not have a local mirror. Never manufacture a local
+    # card or infer permission to dispatch from the absence of a register.
+    external_only = linear and scope not in cards and scope not in state.get("tasks", {})
+    rows = [] if external_only else coordination.register(state, parent, [scope] if parent != scope else None)
     cp = checkpoints.get(scope, {})
     result = {"scope": scope, "register": rows, "evidence": evidence(state, scope),
               "checkpoint": {k: cp[k] for k in ("holds", "next", "changes", "blocker", "approval") if k in cp}}
+    if linear:
+        # Checkpoints survive delta delivery. Local rows cannot verify Linear.
+        result["checkpoint"]["required"] = "Verify in Linear before dispatch"
+        if external_only:
+            del result["register"]
+            if not any(result["evidence"].values()):
+                del result["evidence"]
+            held = [key for key, cp in checkpoints.items() if key != scope and cp.get("holds")]
+            if held:
+                result["heldScopes"] = held
     ancestors = (seen | {parent}) - {scope}
     inherited = {k: checkpoints[k]["holds"] for k in sorted(ancestors) if checkpoints.get(k, {}).get("holds")}
     if inherited:
@@ -242,7 +255,9 @@ def compile_task(db, root, args, model_dir, readonly, features, session=None):
         if refresh:
             retained = ack = None
             delivery = "full"
-    live = live_context(state, scope)
+    settings = preferences.read_preferences(state_directory(root) / "preferences.json")
+    linear = bool("kanban" in features and settings and settings["tracker"] == "linear")
+    live = live_context(state, scope, linear=linear)
     if strategy == "keyword" or (strategy == "adaptive" and model_dir and not compiler.use_vectors(db, args["task"])):
         model_dir = None
     model = None
@@ -277,7 +292,7 @@ def compile_task(db, root, args, model_dir, readonly, features, session=None):
         result["overBudget"] = result["estimatedTokens"] > result["budget"]
     if refresh:
         result = dict(result, refreshRequired=True, refresh=refresh)
-    if (delivery != "full" and scope and scope not in state.get("tasks", {})
+    if (delivery != "full" and scope and not linear and scope not in state.get("tasks", {})
             and context_decisions.verified_sources(db, root, role, op)):
         result = context_decisions.prepare(result, state, scope, role, op, features)
     metric = {"estimatedTokens": result["estimatedTokens"], "cacheHit": bool(cached),
@@ -295,7 +310,6 @@ def compile_task(db, root, args, model_dir, readonly, features, session=None):
                 db.execute("DELETE FROM metrics WHERE rowid NOT IN (SELECT rowid FROM metrics ORDER BY rowid DESC LIMIT 500)")
     out = result
     if delivery != "full" and not result.get("decision", {}).get("blocked"):
-        settings = preferences.read_preferences(state_directory(root) / "preferences.json")
         version = [implementation, settings, policy.load(root), [item for item in manifest
                    if item[0] in KERNEL or item[0].startswith(".agents/skills/")]]
         if recipient and state.get("continuity"):
@@ -303,7 +317,7 @@ def compile_task(db, root, args, model_dir, readonly, features, session=None):
         revision = store.fingerprint(json.dumps(version, sort_keys=True))
         binding = [*features, "workflow:" + revision]
         out = deliver_context(result, root, role, scope, retained, [*binding, "worker:" + (recipient or "")])
-        if recipient and scope:
+        if recipient and scope and "register" in live:
             identity = [str(root.resolve()), scope, role, sorted(binding), recipient]
             out = _deliver_live(db, dict(out, workflowRevision=revision), identity, ack, readonly, session)
         if delivery == "compact":

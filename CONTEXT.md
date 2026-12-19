@@ -15,6 +15,8 @@ On a full setup, initialization indexes the root instructions, any managed compa
 
 ## What gets loaded
 
+With Linear enabled, pass the issue ID as `scope` even without a local card. Verify the issue and its dependencies in the approved Linear project before dispatch. Context retrieval makes no tracker calls. Only local registers receive board delta receipts.
+
 | Layer | How it enters a task |
 | --- | --- |
 | Permanent rules | Load project and host instructions directly. Both root instruction files survive any retrieval budget. Local overrides and higher-priority instructions remain binding. |

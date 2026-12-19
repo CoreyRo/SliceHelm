@@ -72,6 +72,37 @@ class DeliveryTests(unittest.TestCase):
         self.assertNotIn("kernelReused", held)
         self.assertNotIn("liveDelta", held)
 
+    def test_linear_scope_without_mirror_on_both_transports(self):
+        settings = dict(tracker="linear", github="off", dashboard="off", mcp="on", graphrag="defer")
+        path = self.path.with_name("preferences.json")
+        path.write_text(json.dumps(settings))
+        self.state["issues"] = []
+        self.state["coordination"] = {"checkpoints": {"APP-42": {"holds": ["Pause"]}}}
+        self.save()
+        args = dict(role="pm", recipient="project-management-linear", task="Verify issue",
+                    scope="APP-42", operation="ready_for_review")
+        for result in (kit._tool_call(self.root, {"name": "get_context", "arguments": args}, {}),
+                       self.query(**args), self.query(**args, delivery="full")):
+            self.assertEqual(result["live"]["scope"], "APP-42")
+            self.assertNotIn("register", result["live"])
+            self.assertNotIn("liveReceipt", result)
+            self.assertEqual(result["live"]["checkpoint"]["holds"], ["Pause"])
+            self.assertIn("Linear", result["live"]["checkpoint"]["required"])
+            self.assertNotIn("decision", result)
+        self.assertEqual(json.loads(self.path.read_text()), self.state)
+        path.write_text(json.dumps(dict(settings, tracker="markdown")))
+        with self.assertRaisesRegex(ValueError, "Expected one card"):
+            self.query(**args)
+
+    def test_linear_mirror_is_local_information_only(self):
+        self.path.with_name("preferences.json").write_text(json.dumps(dict(
+            tracker="linear", github="off", dashboard="off", mcp="on", graphrag="defer")))
+        result = self.query(recipient="lead")
+        self.assertTrue(result["live"]["register"])
+        follow = self.query(recipient="lead", live_receipt=result["liveReceipt"])
+        self.assertIn("Linear", follow["liveDelta"]["checkpoint"]["required"])
+        self.assertNotIn("decision", result)
+
     def test_full_and_delta_transports(self):
         for readonly in (False, True):
             session = {}
