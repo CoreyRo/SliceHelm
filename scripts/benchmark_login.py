@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "plugins/software-delivery-kit/runtime"))
 import context_compiler
 import context_store
+import context_decisions
+import preferences
 from context import MANAGED_SKILLS, KERNEL, deliver_context
 
 BRIEF = """# LOGIN-01
@@ -38,6 +40,25 @@ STAGES = [
 CLOSE = ".agents/skills/slice-operations/references/close.md"
 
 
+def decision_packet(db, root, result, role, operation):
+    """Model eligible handoffs with a single synthetic parent and child."""
+    scope = "P" if role == "coordinator" else "A"
+    status = {"task_completed": "in_progress", "ready_for_review": "review"}.get(operation, "done")
+    state = {
+        "issues": [dict(id="P", title="Feature", status="review", milestone="M"),
+                   dict(id="A", parentId="P", title="Task", status=status, milestone="M")],
+        "workers": [],
+        "coordination": {"qa": {"A": dict(result="pass", evidence="report")} if operation == "closure" else {}},
+    }
+    if operation in ("task_completed", "ready_for_review", "closure"):
+        if not context_decisions.verified_sources(db, root, role, operation):
+            raise ValueError(f"Unverified decision sources for {operation}")
+        result = context_decisions.prepare(result, state, scope, role, operation, preferences.FEATURES)
+        if result.get("decision", {}).get("blocked", True):
+            raise ValueError(f"Expected an eligible decision for {operation}")
+    return scope, result
+
+
 def benchmark(encode):
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp).resolve()
@@ -61,6 +82,7 @@ def benchmark(encode):
             # Both sides count passage bodies only. Never count an earlier
             # packet twice inside a single handoff or include future steps.
             retained = {}
+            receipts = {}
             prior = {}
             rows = []
             for name, role, operation, skills, task in STAGES:
@@ -88,7 +110,13 @@ def benchmark(encode):
                 else:
                     retained[role] = (packet["kernelReceipt"], [p for p in sent if p["path"] in KERNEL])
                 reused = len(encode("\n".join(p["text"] for p in sent)))
-                rows.append({"stage": name, "manual": manual, "teamstaq": scoped, "returning": reused})
+                scope, eligible = decision_packet(db, root, result, role, operation)
+                short = deliver_context(eligible, root, role, scope, receipts.get(role), preferences.FEATURES)
+                if "kernelReceipt" in short:
+                    receipts[role] = short["kernelReceipt"]
+                decisions = len(encode("\n".join(p["text"] for p in short["passages"])))
+                rows.append({"stage": name, "manual": manual, "teamstaq": scoped,
+                             "returning": reused, "decisions": decisions})
             return rows
 
 
@@ -184,4 +212,4 @@ if __name__ == "__main__":
         sys.exit()
     rows = benchmark(encode)
     print(json.dumps({"stages": rows, "total": {k: sum(r[k] for r in rows)
-                                               for k in ("manual", "teamstaq", "returning")}}, indent=2))
+                                               for k in ("manual", "teamstaq", "returning", "decisions")}}, indent=2))

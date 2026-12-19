@@ -124,7 +124,7 @@ def summarize(rows):
             "medianLatencyMs": statistics.median(row["latencyMs"] for row in rows), "tasks": rows}
 
 
-def benchmark(root, model_dir=None):
+def benchmark(root, model_dir=None, encode=None):
     import context_compiler
     import context_store
 
@@ -160,6 +160,8 @@ def benchmark(root, model_dir=None):
                     passages = compiled["passages"]
                 elapsed = time.perf_counter() - start
                 row = score(task, passages, seen, elapsed)
+                if encode:
+                    row["passageTokens"] = len(encode("\n".join(p["text"] for p in passages)))
                 if mode != "text":
                     row["compilerEstimatedTokens"] = compiled["estimatedTokens"]
                     row["compilerMandatoryIds"] = compiled["mandatoryIds"]
@@ -167,6 +169,8 @@ def benchmark(root, model_dir=None):
                                                      (set(task.required) - set(compiled["mandatoryIds"])))
                 rows.append(row)
             results[mode] = summarize(rows)
+            if encode:
+                results[mode]["passageTokens"] = sum(row["passageTokens"] for row in rows)
     passed = all(mode["mandatoryCoveragePercent"] == 100 and mode["stalePassages"] == 0 for mode in results.values())
     return {"fixture": "Deterministic synthetic Markdown. Text baseline reads all standing rules and the routed procedure.",
             "estimator": "Sum of ceil(trimmed nonempty line characters / 4), supplied passage text only.",
@@ -174,17 +178,22 @@ def benchmark(root, model_dir=None):
                             "Unexpected paths are outside the fixture judgments. Repetition compares earlier tasks in each mode.",
             "cacheHitRate": None, "cacheNote": "Direct compiler calls bypass the persistent retrieval cache.",
             "taskCompletionQuality": None, "costPerCompletedTask": None,
-            "outcomeNote": "No agent execution, billing or tokenizer instrumentation.",
+            "outcomeNote": "No agent execution or billing.",
             "passed": passed, "modes": results}
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", type=Path, help="existing local model for the optional hybrid comparison")
+    parser.add_argument("--tokens", action="store_true", help="count passage text using tiktoken o200k_base")
     options = parser.parse_args(argv)
+    encode = None
+    if options.tokens:
+        import tiktoken
+        encode = tiktoken.get_encoding("o200k_base").encode_ordinary
     try:
         with tempfile.TemporaryDirectory() as temporary:
-            report = benchmark(Path(temporary), options.model_dir)
+            report = benchmark(Path(temporary), options.model_dir, encode)
     except ValueError as exc:
         parser.exit(2, f"{parser.prog}: {exc}\n")
     print(json.dumps(report, indent=2))

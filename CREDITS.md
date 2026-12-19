@@ -4,7 +4,7 @@ Created by Corey Rodems ([@CoreyRo](https://github.com/CoreyRo)).
 
 TeamStaq uses the MIT license. See [LICENSE](LICENSE) for the project license.
 
-See the [current catalog](README.md#operating-skills) for TeamStaq’s original workflow and optional skills. It also provides separate setup and onboarding instructions, templates, and a plugin. See the [setup guide](01-Setup.md).
+See the [current catalog](WORKFLOW.md#operating-skills) for TeamStaq’s original workflow and optional skills. It also provides separate setup and onboarding instructions, templates, and a plugin. See the [setup guide](01-Setup.md).
 
 ## Tools and references
 

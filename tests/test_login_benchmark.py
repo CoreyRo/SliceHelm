@@ -27,6 +27,8 @@ class LoginBenchmarkTests(unittest.TestCase):
         self.assertEqual(len(rows), 6)
         self.assertEqual([r["returning"] < r["teamstaq"] for r in rows],
                          [False, False, True, True, False, True])
+        self.assertEqual([r["decisions"] < r["returning"] for r in rows],
+                         [False, False, False, True, True, True])
         for row in rows:
             self.assertLessEqual(row["teamstaq"], row["manual"], row["stage"])
         for stage in ("task_completed", "ready_for_review"):
