@@ -1,23 +1,43 @@
-# SliceHelm
+# TeamStaq
+
+**One developer. An entire studio.**
+
+*Your AI-powered software development studio inside Codex.*
 
 Created by Corey Rodems ([@CoreyRo](https://github.com/CoreyRo))
 
 [Credits and acknowledgments](CREDITS.md)
 
-A small feature can scatter across requests, tracker cards, code reviews, and test logs. By the time it ships, it can be hard to tell what the owner approved, whether anyone tried the real workflow, or which build passed. SliceHelm gives maintainers and small software teams a way to answer those questions with shared Markdown and a project-local command line. Try it on one requested change before deciding how much of the workflow to adopt.
+TeamStaq is for solo developers, project managers and teams building large applications and games across many releases. It coordinates AI specialists in project management, design, engineering, QA and release management.
 
-## Token savings at a glance
+Describe what you want to ship. TeamStaq turns that goal into a plan and keeps each feature connected to its Kanban cards, code changes, test results and release notes. When you return to the project, you can see what shipped, what’s blocked and which decisions need your approval.
 
-**5,035 fewer context tokens** across six handoffs for a simulated login page, from planning through QA and closure.
+**Plan it. Build it. Test it. Ship it.**
 
-| Login workflow comparison | Baseline tokens | Current SliceHelm | Tokens saved |
+| Stage | How TeamStaq helps |
+| --- | --- |
+| **Planning** | Break a product goal into milestones and features with clear acceptance criteria. |
+| **Kanban** | Turn approved work into cards, track dependencies and keep statuses current in Markdown or Linear. |
+| **Development** | Assign work to the right specialists, coordinate changes across systems and carry decisions forward between sessions. |
+| **QA** | Track developer checks, verify remaining user scenarios and follow defects through fixes and regression testing. |
+| **Release** | Connect milestone builds, review approvals and QA evidence to release notes so you can make the final decision to ship. |
+
+**This is not for your simple login page!** Use plain chat for a one-off website, a small fix or a task you can finish in one conversation. TeamStaq’s planning, handoffs and QA tracking cost extra tokens.
+
+## Projected token use on long-running projects
+
+| Project scope | Astra alone | With TeamStaq | Projected savings |
 | --- | ---: | ---: | ---: |
-| Previous SliceHelm | 11,672 | 6,637 | **5,035 (43.1%)** |
-| Manual handoffs using today's instructions (estimated) | 8,573 | 6,637 | **1,936 (22.6%)** |
+| Mature application, 100 tasks | 5,200,000 | 3,730,000 | **1,470,000 (28.3%)** |
+| Large game, 250 tasks | 19,200,000 | 12,025,000 | **7,175,000 (37.4%)** |
 
-Both rows compare the same run against different baselines. Counts cover instructions and references only. The manual estimate assumes people carry earlier instructions forward. [See the stage breakdown and reproduce the benchmark](scripts/benchmark_login.py).
+<sub><strong>Illustrative estimates only.</strong> Both scenarios budget the same number of tokens for writing code. The projected savings depend on how often the team avoids repeated explanations, rework and duplicate verification. Actual savings could be smaller or zero.</sub>
+
+[See the assumptions and detailed tables](#project-cost-assumptions) · [See measured retrieval results](#measured-context-retrieval)
 
 ## Start with Codex
+
+> TeamStaq was previously called SliceHelm. The repository, board filename and update commands still use the original name.
 
 Open a chat for your intended project in Codex and paste this request. Keep that chat as your **⭐ Coordinator** and send new work requests there so project decisions and delivery evidence stay together.
 
@@ -35,7 +55,7 @@ Use [delivery procedures](02-Delivery.md) for intake, QA, review and handoff. QA
 
 ## Local context and recovery
 
-SliceHelm keeps mandatory rules in AGENTS.md, loads procedures from skills when needed and keeps changing project state in local records. The [context compiler](CONTEXT.md) combines the kernel, triggered rules, ranked passages and scoped live work. Markdown stays authoritative. SQLite FTS5 handles ordinary retrieval without a server, model download or cloud account.
+TeamStaq keeps mandatory rules in AGENTS.md, loads procedures from skills when needed and keeps changing project state in local records. The [context compiler](CONTEXT.md) combines the kernel, triggered rules, ranked passages and scoped live work. Markdown stays authoritative. SQLite FTS5 handles ordinary retrieval without a server, model download or cloud account.
 
 After full setup, try this request from your project root.
 
@@ -53,11 +73,86 @@ Try it with one already requested change. Fill in the [slice template](Templates
 - [Use the runtime](RUNTIME.md) for local cards, worker activity, and project status.
 - [Explore automation recipes](03-Automation.md) and their manual equivalents.
 
-## Half the context tokens, all required rules
+## Project cost assumptions
 
-SliceHelm supplied **277 tokens instead of 551** across four benchmark tasks. The biggest reduction came when resuming paused work. Finding the checkpoint took **37 tokens of context**, down from 133.
+These scenarios compare a user managing development through ordinary Astra chats with a team using TeamStaq for the same scope. The plain-chat user manages tasks and QA through conversation, without a separate project memory, retrieval system or workflow kit.
 
-| Task | Manual estimate | SliceHelm measured | Tokens saved | Reduction |
+Each row is an assumed token budget across the entire project. Count each activity once. For example, the QA row covers planned checks, while the duplicate row covers unnecessary repeats. The model budgets 5,100 extra instruction tokens per task for TeamStaq. It counts text exchanged about tests and builds, excluding machine time and infrastructure costs.
+
+### Mature application · 100 tasks
+
+An existing web and mobile application spans authentication, messaging, notifications, payments and administration. Several milestones require changes across clients and shared services.
+
+| Token use | Astra alone | With TeamStaq |
+| --- | ---: | ---: |
+| Planning and backlog management | 180,000 | 110,000 |
+| Project context retrieval | 650,000 | 220,000 |
+| Implementation | 2,000,000 | 2,000,000 |
+| Workflow instructions | 0 | 510,000 |
+| Repeated explanations | 350,000 | 70,000 |
+| Forgotten requirements and rework | 480,000 | 180,000 |
+| QA and regression testing | 650,000 | 390,000 |
+| Duplicate verification | 280,000 | 40,000 |
+| Cross-session recovery | 420,000 | 90,000 |
+| Documentation and release management | 190,000 | 120,000 |
+| **Projected total** | 5,200,000 | 3,730,000 |
+
+### Large game · 250 tasks
+
+A Unity team develops combat, inventory, crafting, AI, progression, saves, UI and audio across multiple releases. The model assumes the team can reuse earlier decisions and verification evidence when the relevant inputs stay unchanged.
+
+| Token use | Astra alone | With TeamStaq |
+| --- | ---: | ---: |
+| Architecture and planning | 600,000 | 350,000 |
+| Codebase and project knowledge | 2,800,000 | 850,000 |
+| Gameplay implementation | 6,000,000 | 6,000,000 |
+| Workflow instructions | 0 | 1,275,000 |
+| Repeated context and explanations | 1,800,000 | 300,000 |
+| Cross-system integration fixes | 1,500,000 | 850,000 |
+| Forgotten decisions and rework | 1,200,000 | 350,000 |
+| QA and regression testing | 2,400,000 | 1,400,000 |
+| Duplicate testing and builds | 1,100,000 | 150,000 |
+| Session recovery and handoffs | 1,400,000 | 250,000 |
+| Documentation and release management | 400,000 | 250,000 |
+| **Projected total** | 19,200,000 | 12,025,000 |
+
+### Accuracy, follow-up prompts and continuity
+
+The ranges below illustrate assumptions about team behavior. They are unvalidated and are not inputs to a second round of savings calculations. First-pass coverage means the share of acceptance criteria met before a user asks for corrections.
+
+| Planning assumption | Astra alone | With TeamStaq |
+| --- | ---: | ---: |
+| First-pass requirement coverage | 65–85% | 85–95% |
+| Corrective prompts per 100 tasks | 150–300 | 50–120 |
+| Forgotten decisions per 100 tasks | 10–25 | 2–8 |
+| Share of verification repeated unnecessarily | 20–40% | 3–10% |
+| Tokens to resume after an interruption | 3,000–15,000 | 500–3,000 |
+| Task tracking | User maintains the list | Linked project cards |
+| Verification history | User finds earlier results | Evidence linked to tested inputs |
+| Cross-session continuity | User reconstructs context | Saved checkpoints and project records |
+
+### Illustrative savings by project scale
+
+These rough planning ranges describe possible scenarios, not measured averages or confidence intervals. A team that already maintains excellent records may have little repeated work to eliminate.
+
+| Project type | Assumed token savings |
+| --- | ---: |
+| Established application | 15–30% |
+| Mature multi-platform application | 20–35% |
+| Large interconnected game | 25–40% |
+| Long-running multi-department project | 25–45% |
+
+### When does the extra work pay off?
+
+At 5,100 instruction tokens per task, the workflow needs to prevent more than 5,100 tokens of other work per task on average to save tokens overall. For example, if a team avoids only 3,000 tokens of repetition per task, it spends 2,100 more per task. Compare your own project history before budgeting around these estimates.
+
+## Measured context retrieval
+
+The following small benchmark measures retrieved text only. It does not validate the project-wide projections above.
+
+TeamStaq supplied **277 tokens instead of 551** across four benchmark tasks. The biggest reduction came when resuming paused work. Finding the checkpoint took **37 tokens of context**, down from 133.
+
+| Task | Manual estimate | TeamStaq measured | Tokens saved | Reduction |
 | --- | ---: | ---: | ---: | ---: |
 | Resume paused work and find the checkpoint | 133 | 37 | 96 | **72.2%** |
 | Review a failed export and route QA evidence | 141 | 57 | 84 | **59.6%** |
@@ -69,38 +164,9 @@ Both approaches retrieved **100% of required rules** and **100% of relevant docu
 
 The manual estimate assumes a person includes every standing rule and the relevant procedure with each request. It models a workflow, not a population average. Both columns count the supplied passage text with `o200k_base`. They exclude prompts, tool output, responses and other session context.
 
-### Example · Build a login page
-
-> Create a responsive email and password form. Use the existing sign-in service, take users to the dashboard on success, and let them retry after an accessible error.
-
-**6,637 context tokens across six handoffs**, down **43.1%** from the previous SliceHelm run. Planning saw the largest drop. Mentioning a network failure used to pull unrelated optimization instructions into the packet.
-
-| Stage | Manual estimate today | Previous SliceHelm | Current SliceHelm |
-| --- | ---: | ---: | ---: |
-| Plan the page | 732 | 2,147 | 732 |
-| Design the form | 955 | 897 | 794 |
-| Connect sign-in | 970 | 1,023 | 683 |
-| Run smoke checks | 1,716 | 2,385 | 1,317 |
-| Verify acceptance | 1,734 | 2,491 | 1,423 |
-| Close the slice | 2,466 | 2,729 | 1,688 |
-| **Total context tokens** | **8,573** | **11,672** | **6,637** |
-
-**With the same current instructions, SliceHelm saves 1,936 tokens (22.6%)** against a simulated manual handoff. The manual workflow carries forward every distinct passage needed so far. Shortening the procedures also cut that estimate from 13,496 to 8,573. This models one workflow. We have no population average for users.
-
-Run [the benchmark](scripts/benchmark_login.py) with `python -B scripts/benchmark_login.py` using `tiktoken` and `o200k_base` to reproduce both current columns. It checks required passages and counts instruction and reference text only. The mock excludes code generation, tool output, chat history and billing. No login page was built or tested. See the [trial results](CONTEXT.md#login-workflow-trials).
-
-### Smaller instructions before work starts
-
-These are measured file sizes from the [previous SliceHelm revision](https://github.com/CoreyRo/SliceHelm/commit/8707fb399063f54fa15ffa7a68825ab9f9a495ca) and the current version. Setup runs separately, so these savings are excluded from the task totals above.
-
-| Instruction file | Before | After | Tokens saved | Reduction |
-| --- | ---: | ---: | ---: | ---: |
-| [Permanent project rules](AGENTS.md) | 1,074 | 511 | 563 | **52.4%** |
-| [Plugin setup instructions](plugins/software-delivery-kit/skills/delivery-kit-setup/SKILL.md) | 1,518 | 1,187 | 331 | **21.8%** |
-
 [See the benchmark method, limitations and optional semantic search results](CONTEXT.md#measurements-from-the-workflow-upgrade).
 
-## Update SliceHelm
+## Update TeamStaq
 
 In your **⭐ Coordinator** chat, say **“Update SliceHelm.”** The Coordinator should fetch the official repository and plugin updates even when the installed version appears current, preserve local edits, and verify the refreshed setup. See [the update procedure](INSTALL.md#update-slicehelm).
 
@@ -110,7 +176,7 @@ If the project does not yet have the `slicehelm-update` skill, bootstrap it in t
 Fetch and read https://github.com/CoreyRo/SliceHelm/blob/main/.agents/skills/slicehelm-update/SKILL.md, then follow it to update SliceHelm in this project. Preserve local edits and verify the result.
 ```
 
-SliceHelm Normal Work defaults to up to four concurrent subagents when delegation is authorized. Configure Codex for seven or more if you plan to use Swarm. An explicit Swarm uses all seven slots when seven independent tasks are ready and capacity permits. If the limit is unset, Codex chooses its own default. [Worker capacity](CAPACITY.md) · [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
+TeamStaq Normal Work defaults to up to four concurrent subagents when delegation is authorized. Configure Codex for seven or more if you plan to use Swarm. An explicit Swarm uses all seven slots when seven independent tasks are ready and capacity permits. If the limit is unset, Codex chooses its own default. [Worker capacity](CAPACITY.md) · [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
 
 For upgrades, run `context sync` from the [installed entry point](CONTEXT.md#first-request) to refresh derived state. Preserve project-specific overrides, preferences and approved source lists.
 
@@ -144,7 +210,7 @@ Open a skill directly as Markdown or select it in Codex from the project where i
 | [project-knowledge](.agents/skills/project-knowledge/SKILL.md) | Find and verify relevant project knowledge |
 | [verification-evidence](.agents/skills/verification-evidence/SKILL.md) | Connect acceptance to reproducible checks |
 | [markdown-kanban](.agents/skills/markdown-kanban/SKILL.md) | Manage local delivery cards |
-| `slicehelm-update` (see the [update procedure](INSTALL.md#update-slicehelm)) | Fetch and safely apply official SliceHelm updates |
+| `slicehelm-update` (see the [update procedure](INSTALL.md#update-slicehelm)) | Fetch and safely apply official TeamStaq updates |
 | [context-efficiency](.agents/skills/context-efficiency/SKILL.md) | Retrieve the smallest useful context, minimize repeated worker context and coordinate efficiently while preserving correctness and safety. |
 | [slice-planning](.agents/skills/slice-planning/SKILL.md) | Plan coherent milestones, vertical software slices, acceptance criteria, dependencies and sequenced implementation cards. |
 | [feedback-intake](.agents/skills/feedback-intake/SKILL.md) | Capture ongoing owner feedback, references, corrections and retractions without confusing collection with authorization to implement. |
