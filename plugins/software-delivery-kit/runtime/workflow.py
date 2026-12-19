@@ -157,6 +157,14 @@ def _set_status(state, args, features):
             )
         if unfinished:
             raise ValueError("Unfinished prerequisites or child cards: " + ", ".join(unfinished))
+    if "qa" not in features and args.value == "done":
+        if not args.owner_evidence or not args.owner_evidence.strip():
+            raise ValueError("Owner-managed QA requires --owner-evidence to close a card.")
+        card["ownerEvidence"] = _bounded(args.owner_evidence)
+    else:
+        if args.owner_evidence is not None:
+            raise ValueError("Owner evidence is only for completion with managed QA disabled.")
+        card.pop("ownerEvidence", None)
     card["status"] = args.value
     verification = state.get("coordination", {}).get("qa", {}).get(args.id, {})
     if verification.get("result") == "pass" and args.value not in ("review", "done"):
@@ -366,6 +374,7 @@ def register(parsers):
     change = card.add_parser("status")
     change.add_argument("id")
     change.add_argument("value", choices=STATUSES)
+    change.add_argument("--owner-evidence", help="owner-confirmed QA evidence for an externally verified card")
     workers = parsers.add_parser("worker", help="reserve and release work").add_subparsers(dest="action", required=True)
     claim = workers.add_parser("claim")
     claim.add_argument("id")
@@ -424,8 +433,6 @@ def execute(root, args):
             event(state, "task_smoke", args.id, result=args.result)
             return task_report(state, args.id, features)
         if args.command == "card":
-            if args.action == "status" and args.value in ("review", "done"):
-                require_feature(features, "qa")
             return _add(state, args) if args.action == "add" else _set_status(state, args, features)
         if args.command == "worker" and args.action == "claim":
             return _claim(root, state, args, features)

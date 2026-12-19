@@ -88,6 +88,23 @@ class ModeRoutingTests(unittest.TestCase):
         self.cli("handoff", "preview", "T", "--mode", "release", "--target", "local",
                  "--target-id", "x", "--evidence", "x", error="disabled")
 
+    def test_board_can_record_owner_qa_without_managed_verification(self):
+        self.configure(mode="custom", features=["kanban"])
+        fields = ["--title", "Export", "--acceptance", "Only filtered rows"]
+        self.cli("card", "add", "A", *fields)
+        self.cli("card", "add", "B", *fields, "--blocked-by", "A")
+        self.cli("card", "status", "A", "review")
+        self.cli("coordination", "qa", "A", "pass", "--evidence", "x", error="disabled")
+        self.cli("card", "status", "A", "done", error="--owner-evidence")
+        self.cli("card", "status", "B", "in_progress", error="Unfinished")
+        self.cli("coordination", "checkpoint", "A", "--scope", "export", "--next", "wait", "--hold", "stop")
+        done = ["card", "status", "A", "done", "--owner-evidence", "Owner verified filtered rows"]
+        self.cli(*done, error="hold")
+        self.cli("coordination", "release", "A", "--approval", "Owner resumed")
+        self.assertEqual(self.cli(*done)["ownerEvidence"], done[-1])
+        self.cli("card", "status", "B", "in_progress")
+        self.assertNotIn("ownerEvidence", self.cli("card", "status", "A", "in_progress"))
+
     def test_custom_features_and_mcp(self):
         self.configure(mode="custom", features=["orchestration"])
         self.task()

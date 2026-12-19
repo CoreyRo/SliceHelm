@@ -24,6 +24,8 @@ python -B .delivery-kit/runtime/kit.py handoff CSV-22
 
 Use `fail` with the observed failure when a check fails. Resolve blockers before proceeding. Orchestrator returns the result to the owner for QA and PRs. For Custom with independent QA enabled, hand off uncovered checks to QA and record the verdict with `kit.py coordination qa CSV-22 pass --evidence "Observed result"` or `fail`. No verdict grants merge authority.
 
+For Custom with Kanban enabled and independent QA disabled, use `kit.py card status CSV-22 review` to record external review. After the owner confirms acceptance, record `kit.py card status CSV-22 done --owner-evidence "Owner confirmation and evidence link"`. This updates the board without creating a managed QA verdict or authorizing release. Holds, failures and dependencies still block closure.
+
 The remaining examples describe Full Studio. Skip procedures outside your active features. Use the managed card flow when Kanban is enabled.
 
 ## Set up and try one slice
