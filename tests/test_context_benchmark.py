@@ -3,6 +3,7 @@ import io
 import json
 import sys
 import unittest
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -10,6 +11,13 @@ import benchmark_context as bench
 
 
 class ContextBenchmarkTests(unittest.TestCase):
+    def test_optional_passage_counts(self):
+        with tempfile.TemporaryDirectory() as temp:
+            report = bench.benchmark(Path(temp).resolve(), encode=str.encode)
+        for mode in report["modes"].values():
+            self.assertGreater(mode["passageTokens"], 0)
+            self.assertEqual(mode["passageTokens"], sum(row["passageTokens"] for row in mode["tasks"]))
+
     def test_rule_path_without_rule_text_fails_coverage(self):
         task = bench.TASKS[0]
         truncated = [{"path": bench.document_path(name), "text": "title only"} for name in task.required]

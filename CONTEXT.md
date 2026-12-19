@@ -86,9 +86,13 @@ All three returned 100% of required rules and relevant documents on this fixture
 
 After a full `get_context` response, the same worker can supply `kernelReceipt` as `retained` (CLI `--retained`) while the exact project instructions remain visible. Never transfer receipts between chats. Omit after compaction, restart or uncertainty. A match returns `kernelReused` and omits only the unchanged mandatory root and companion passages. Keep applying them. Project, role, scope or rule changes restore full delivery. Live holds, task procedures and dependencies still arrive. Budgets and metrics describe the full compiled context. The receipt cannot prove a chat retained its text.
 
-The first reuse trial met the 10% target within a two-trial budget. On the six login stages, two runs returned 5,104 new passage tokens versus 6,637 with fresh chats. The coordinator returns for closure and the developer returns twice. QA starts fresh. One compact JSON measurement including receipt arguments fell from 10,537 to 8,378 tokens. Receipt token lengths vary with project paths. This excludes host framing and billing. Omit `retained` to restore full delivery.
+### Current instruction delivery
 
-## Login workflow trials
+Run `python -B scripts/benchmark_login.py` with `tiktoken` and the `o200k_base` vocabulary. Across six stages, fresh workers received 7,894 passage tokens. Returning workers received 5,971. With three verified stage decisions they received 4,147, a 47.5% reduction from fresh workers. The script also reports 10,067 tokens for carrying prior procedures forward manually. That column models a specific handoff habit. It does not represent an average chat user.
+
+For [retrieval results](BENCHMARKS.md#measured-context-retrieval), add `--tokens` to the context benchmark. The two fixtures measure different work and their savings overlap.
+
+## Historical login workflow trials
 
 The [six-stage fixture](scripts/benchmark_login.py) held the roles, tasks and required documents fixed. We stopped at the first 40% reduction in passage tokens within a four-trial budget.
 
