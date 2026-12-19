@@ -1,13 +1,13 @@
 {
   "name": "teamstaq",
-  "version": "1.3.2",
-  "description": "Plan, track, and verify a software delivery slice in the current project.",
+  "version": "1.4.0",
+  "description": "Choose Full Studio, Orchestrator or Custom to manage software delivery in Codex.",
   "homepage": "https://github.com/CoreyRo/TeamStaq",
   "repository": "https://github.com/CoreyRo/TeamStaq",
   "skills": "./skills/",
   "interface": {
     "displayName": "TeamStaq",
-    "shortDescription": "Set up a local delivery workflow.",
-    "defaultPrompt": "Set up TeamStaq in this project, make this chat the primary Coordinator, and ask me whether to set up Microsoft GraphRAG locally, use an approved backend, or defer."
+    "shortDescription": "Choose a software delivery workflow.",
+    "defaultPrompt": "Set up TeamStaq in this project, make this chat the primary Coordinator, and ask for Full Studio, Orchestrator or Custom, my selected features and integration choices including Microsoft GraphRAG."
   }
 }

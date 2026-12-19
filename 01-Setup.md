@@ -1,5 +1,9 @@
 # Set up your project with TeamStaq
 
+## Choose the workflow
+
+Ask for [workflow mode and integrations](INSTALL.md#workflow-modes) together. Default to Full Studio. In Orchestrator, accept owner-ready tasks and return developer evidence directly. Leave planning, board, QA, PRs and release with the owner. In Custom, apply only the selected responsibilities. Preserve all project gates. Skip the sections below for disabled stages.
+
 ## Start with the project owner
 
 Record the goal and boundaries in the [product brief](Templates/Product-Brief.md). Ask the owner to identify who can authorize scope, change the work tracker, review and merge changes, and publish a release. Record which sources are authoritative for each decision. One person can fill multiple roles.

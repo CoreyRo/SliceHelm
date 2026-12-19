@@ -1,5 +1,7 @@
 # Automation recipes
 
+Check [workflow features](INSTALL.md#workflow-modes) and integration choices first. Skip disabled responsibilities, including board sync without Kanban and PR preparation without release.
+
 TeamStaq includes project-local cards and activity records, a loopback dashboard, an operational context compiler, an approved-file literal knowledge index, and evidence commands. Start with the [runtime guide](RUNTIME.md) and [operational context guide](CONTEXT.md). Local use needs no external tracker or model provider. The contracts below describe how to extend these features or maintain equivalent records by hand. Confirm the behavior of any adapter before relying on it. External sources and writes require approval for their specific targets.
 
 ## Tracker snapshots and deltas

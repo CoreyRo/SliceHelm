@@ -1,11 +1,58 @@
 """Assemble deterministically routed, budgeted context from the local index."""
 
+import hashlib
 import json
 import re
 from collections import defaultdict
 from fractions import Fraction
 
 import context_store
+import preferences
+
+
+SKILL_FEATURES = {
+    "slice-planning": "planning", "feedback-intake": "pm", "board-reconciliation": "kanban",
+    "markdown-kanban": "kanban", "project-knowledge": "knowledge", "context-efficiency": "context",
+    "normal-work": "orchestration", "swarm": "orchestration", "department-delegation": "orchestration",
+    "optimization-coordinator": "orchestration", "visual-qa": "qa", "build-delivery": "release",
+}
+CLOSE = ".agents/skills/slice-operations/references/close.md"
+
+
+def mode_procedures(features):
+    """Summarize mixed kit procedures only. Project rules retain their original text."""
+    if features == frozenset(preferences.FEATURES):
+        return {}
+    guard = ("Honor project mandates, approvals and holds. Restart never lifts a hold. "
+             "Stop on missing authority. No remote action, merge, publication or deployment without separate authorization.")
+    routing = [
+        "Plan only authorized slices." if "planning" in features else "The owner supplies ready tasks and plans.",
+        ("PM verifies scope before assignment and never tests." if "kanban" not in features
+         else "PM verifies scope and tracker links before assignment and never tests.") if "pm" in features else "",
+        "Reconcile the approved tracker against evidence." if "kanban" in features else "The owner manages the board.",
+    ]
+    if "orchestration" in features:
+        routing.append("Coordinate ready work with exclusive ownership, dependencies and completion evidence. "
+                       "Start in Normal Work (four workers per department). Swarm requires explicit activation (seven).")
+    checks = [
+        "Developers smoke-test changed behavior and affected dependencies." if "smoke" in features else "",
+        "Record revision, inputs, criteria, commands, outcomes and gaps. Reuse valid evidence.",
+        ("Independent QA covers remaining acceptance gaps. Run regression only after slice completion. "
+         "Verify builds at milestone completion unless explicitly requested earlier. Require exact-head review."
+         if "qa" in features else "Hand evidence to the owner for independent QA."),
+        "Require all review and release gates." if "release" in features else "The owner handles PRs and releases.",
+        ("QA merge needs explicit opt-in, github=on and qa_merge=on."
+         if {"qa", "release"} <= features else "QA merge is disabled."),
+    ]
+    handoff = " ".join(filter(None, [*routing, *checks, guard]))
+    return {
+        **dict.fromkeys(("department-delegation", "normal-work", "swarm", "slice-operations", CLOSE), handoff),
+        "verification-evidence": " ".join(filter(None, [*checks, guard])),
+        "pause-resume": "Checkpoint scope, holds, owners, changes, evidence and blockers. Verify resume authority "
+                        "and actual worktree and worker state. Preserve unsaved work. " + guard,
+        "context-efficiency": "Retrieve mandatory rules and dependencies. Check sources and reuse valid evidence. " + guard,
+        "project-administration": "Read saved preferences and preserve local overrides. " + guard,
+    }
 
 
 ROLE_BUDGETS = {
@@ -129,12 +176,28 @@ def estimate(text):
 
 
 class Index:
-    def __init__(self, db, *, role=None, task="", operation=""):
+    def __init__(self, db, *, role=None, task="", operation="", features=None):
         self.db = db
+        self.features = frozenset(preferences.FEATURES) if features is None else features
+        self.search_enabled = {"knowledge", "context"} <= self.features
+        self.disabled = {key for key, feature in SKILL_FEATURES.items() if feature not in self.features}
+        procedures = mode_procedures(self.features)
+        self.summaries = {}
+        self.excluded = set()
         self.documents = {
             row["id"]: dict(row)
             for row in db.execute("SELECT * FROM documents")
         }
+        self.installed = any(row["key"] == "context-efficiency" for row in self.documents.values())
+        for doc, row in list(self.documents.items()):
+            key = row["key"]
+            if row["path"] not in (f".agents/skills/{key}/SKILL.md", CLOSE):
+                continue
+            if key in self.disabled:
+                self.excluded.add(doc)
+                del self.documents[doc]
+            elif key in procedures:
+                self.summaries[doc] = procedures[key]
         self.kernels = {
             row["id"] for row in self.documents.values()
             if row["path"].replace("\\", "/").casefold() in
@@ -146,8 +209,10 @@ class Index:
             previous = self.by_key.get(key)
             if previous is None or self.precedence(row["id"]) > self.precedence(previous):
                 self.by_key[key] = row["id"]
-        self.rules = [dict(row) for row in db.execute("SELECT * FROM rules ORDER BY id")]
-        self.skills = {row["id"]: row["document_id"] for row in db.execute("SELECT * FROM skills")}
+        self.rules = [dict(row) for row in db.execute("SELECT * FROM rules ORDER BY id")
+                      if row["document_id"] in self.documents]
+        self.skills = {row["id"]: row["document_id"] for row in db.execute("SELECT * FROM skills")
+                       if row["document_id"] in self.documents}
         self.edges = defaultdict(lambda: defaultdict(set))
         self.unresolved = defaultdict(set)
         for row in db.execute("SELECT source,target,kind FROM relationships"):
@@ -155,7 +220,7 @@ class Index:
             target = self.by_key.get(row["target"])
             if source is not None and target is not None and source != target:
                 self.edges[row["kind"]][source].add(target)
-            elif source is not None and target is None and row["kind"] == "requires":
+            elif source is not None and target is None and row["kind"] == "requires" and row["target"] not in self.disabled:
                 self.unresolved[source].add(row["target"])
         # A rule outside this request cannot replace an applicable rule.
         self.inactive = {row["document_id"] for row in self.rules
@@ -256,9 +321,14 @@ class Index:
     def chunks(self, document_ids):
         result = []
         for document_id in sorted(document_ids, key=self.precedence, reverse=True):
-            result.extend(dict(row) for row in self.db.execute(
+            rows = [dict(row) for row in self.db.execute(
                 "SELECT * FROM chunks WHERE document_id=? ORDER BY start_line,end_line,id", (document_id,)
-            ))
+            )]
+            if rows and document_id in self.summaries:
+                summary = self.summaries[document_id]
+                rows = [dict(rows[0], end_line=rows[-1]["end_line"], text=summary,
+                             hash=hashlib.sha256(summary.encode()).hexdigest())]
+            result.extend(rows)
         return result
 
     def passage(self, chunk, mandatory):
@@ -270,6 +340,7 @@ class Index:
             "revision": document["version"] or document["hash"],
             "text": chunk["text"],
             "mandatory": mandatory,
+            **({"modeSummary": True} if chunk["document_id"] in self.summaries else {}),
         }
 
     def matching_rules(self, role, task="", operation=""):
@@ -281,10 +352,10 @@ class Index:
         for trigger, skills in OPERATION_SKILLS.items():
             if trigger_matches(trigger, task, operation):
                 seeds.update(self.skills[skill] for skill in skills if skill in self.skills)
-                if missing is not None and "context-efficiency" in self.skills:
-                    missing.update(skill for skill in skills if skill not in self.skills)
+                if missing is not None and self.installed:
+                    missing.update(skill for skill in skills if skill not in self.skills and skill not in self.disabled)
         if "slice-operations" in self.skills and self.skills["slice-operations"] in seeds:
-            reference = ".agents/skills/slice-operations/references/close.md"
+            reference = CLOSE
             if reference in self.by_key:
                 seeds.add(self.by_key[reference])
             elif missing is not None:
@@ -336,14 +407,14 @@ def retrieval_candidates(db, task, vector_ids, excluded_docs):
     return [records[chunk_id] for chunk_id in ranked_ids(keywords, vectors)]
 
 
-def compile_context(db, task, role, budget=None, operation="", vector_ids=(), live=None):
+def compile_context(db, task, role, budget=None, operation="", vector_ids=(), live=None, features=None):
     if not isinstance(task, str) or not task.strip():
         raise ValueError("Context task must be nonempty.")
     if budget is None:
         budget = ROLE_BUDGETS.get(canonical_role(role), ROLE_BUDGETS["implementation-worker"])
     if not isinstance(budget, int) or isinstance(budget, bool) or budget < 0:
         raise ValueError("Context budget must be a nonnegative integer.")
-    index = Index(db, role=role, task=task, operation=operation)
+    index = Index(db, role=role, task=task, operation=operation, features=features)
     missing = set()
     mandatory_docs = index.mandatory_documents(role, task, operation, missing)
     mandatory_chunks = index.chunks(mandatory_docs)
@@ -378,13 +449,16 @@ def compile_context(db, task, role, budget=None, operation="", vector_ids=(), li
     unrouted = {doc for doc, row in index.documents.items()
                 if row["path"].startswith(".agents/skills/")
                 and f" {normalized(row['key'])} " not in request}
-    excluded = index.inactive | mandatory_docs | unrouted
+    excluded = index.inactive | mandatory_docs | unrouted | index.excluded
     for row in applicable_rules:
         if not row["mandatory"]:
             add(index.chunks(index.optional_group(row["document_id"])))
     related = set()
-    for chunk in retrieval_candidates(db, task, vector_ids, excluded):
+    candidates = retrieval_candidates(db, task, vector_ids, excluded) if index.search_enabled else ()
+    for chunk in candidates:
         document_id = chunk["document_id"]
+        if document_id in index.summaries:
+            chunk = index.chunks([document_id])[0]
         resolved = index.optional_group(document_id)
         dependency_docs = resolved - {document_id}
         supporting = index.chunks(dependency_docs)
@@ -408,8 +482,8 @@ def compile_context(db, task, role, budget=None, operation="", vector_ids=(), li
     return result
 
 
-def rules(db, role, operation):
-    index = Index(db, role=role, operation=operation)
+def rules(db, role, operation, features=None):
+    index = Index(db, role=role, operation=operation, features=features)
     missing = set()
     mandatory = index.mandatory_documents(role, "", operation, missing)
     applicable = index.matching_rules(role, operation=operation)
@@ -427,8 +501,8 @@ def rules(db, role, operation):
     }
 
 
-def skill(db, skill_id):
-    index = Index(db)
+def skill(db, skill_id, features=None):
+    index = Index(db, features=features)
     if skill_id not in index.skills:
         raise ValueError(f"Unknown skill: {skill_id}")
     missing = set()
@@ -437,8 +511,8 @@ def skill(db, skill_id):
             "passages": [index.passage(chunk, True) for chunk in index.chunks(documents)]}
 
 
-def dependencies(db, id):
-    index = Index(db)
+def dependencies(db, id, features=None):
+    index = Index(db, features=features)
     if id not in index.by_key:
         raise ValueError(f"Unknown knowledge ID: {id}")
     seed = index.by_key[id]

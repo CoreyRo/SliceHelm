@@ -5,6 +5,8 @@ description: Find current project decisions and assess likely change impact with
 
 # Project knowledge
 
+Use this procedure only when `knowledge` is enabled. Leave disabled work to the owner.
+
 Use when asked what has been decided, where behavior is implemented, or which areas a change may affect. Exclude generated QA and build folders at every depth from direct searches, corpus lists and GraphRAG. Apply the runtime knowledge exclusions case-insensitively, including QA, QA-results, QA-reports, QA-artifacts, TestResults, test-results, coverage, build, builds, build-output, dist, bin and obj. Start with the requested question, stable task key or symbol, repository scope, and any named source.
 
 1. Start with the [context compiler](../context-efficiency/SKILL.md) for operational Markdown. Use `context get-index-health` and confirm representative citations. Refresh with `context sync` after changes. Review the full allowlist before replacing it. Keep checkpoints and source files independent of the disposable SQLite database. See the [recovery procedure](https://github.com/CoreyRo/TeamStaq/blob/main/CONTEXT.md). Search relevant current records and tracked code by exact key, heading, path, or symbol. Prefer the smallest relevant excerpt and targeted passages; do not load whole histories when a scoped excerpt is sufficient. For incremental indexing, process changed paths only and exclude generated builds, QA logs, caches, dependency trees, and temporary files. Avoid credentials, private runtime state, large generated data, and broad searches that collect unrelated material.

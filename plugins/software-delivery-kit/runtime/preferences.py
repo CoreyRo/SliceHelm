@@ -8,6 +8,13 @@ import tempfile
 from pathlib import Path
 
 
+FEATURES = (
+    "planning", "pm", "kanban", "orchestration", "smoke", "qa", "release", "knowledge", "context",
+)
+PRESETS = {
+    "full-studio": frozenset(FEATURES),
+    "orchestrator": frozenset(("orchestration", "smoke", "knowledge", "context")),
+}
 CHOICES = {
     "tracker": ("markdown", "linear"),
     "github": ("on", "off"),
@@ -82,6 +89,26 @@ def project_root(raw):
     return root
 
 
+def selected_features(settings):
+    mode = settings.get("mode", "full-studio")
+    if mode == "custom":
+        names = settings.get("features")
+        if (not isinstance(names, list) or any(name not in FEATURES for name in names)
+                or len(set(names)) != len(names)):
+            raise ValueError("Custom mode requires a unique list of supported features.")
+        return frozenset(names)
+    if not isinstance(mode, str) or mode not in PRESETS or "features" in settings:
+        raise ValueError("Invalid mode or features outside custom mode.")
+    return PRESETS[mode]
+
+
+def enabled_features(root):
+    directory = project_root(Path(root)) / ".delivery-kit"
+    if not checked_path(directory, directory=True, optional=True):
+        return PRESETS["full-studio"]
+    return selected_features(read_preferences(directory / "preferences.json") or {})
+
+
 def read_preferences(path):
     if not checked_path(path, optional=True):
         return None
@@ -94,11 +121,14 @@ def read_preferences(path):
         current.setdefault("qa_merge", "off")
     if (
         not isinstance(current, dict)
-        or current.keys() != CHOICES.keys()
+        or current.keys() - {"mode", "features"} != CHOICES.keys()
         or any(current[key] not in options for key, options in CHOICES.items())
         or (current["github"] == "off" and current["qa_merge"] == "on")
     ):
         raise ValueError("Invalid project preferences.")
+    features = selected_features(current)
+    if current["qa_merge"] == "on" and not {"qa", "release"} <= features:
+        raise ValueError("QA merge requires both qa and release features.")
     return current
 
 
@@ -132,13 +162,22 @@ def save_preferences(root, path, selections, reconfigure):
         raise ValueError("Preferences are locked by another writer. Retry after it finishes.") from exc
     try:
         current = read_preferences(path)
+        if current and "mode" not in selections:
+            for key in ("mode", "features"):
+                if key in current:
+                    selections[key] = current[key]
+        features = selected_features(selections)
+        merge_supported = {"qa", "release"} <= features
         if selections["qa_merge"] is None:
-            selections["qa_merge"] = current["qa_merge"] if current and selections["github"] == "on" else "off"
+            keep_merge = current and selections["github"] == "on" and merge_supported
+            selections["qa_merge"] = current["qa_merge"] if keep_merge else "off"
         if selections["qa_merge"] == "on" and selections["github"] != "on":
             raise ValueError("--qa-merge on requires --github on.")
+        if selections["qa_merge"] == "on" and not merge_supported:
+            raise ValueError("--qa-merge on requires both qa and release features.")
         if current is not None and current != selections and not reconfigure:
             raise ValueError("Preferences already exist. Supply --reconfigure to change them.")
-        if selections["tracker"] == "markdown":
+        if selections["tracker"] == "markdown" and "kanban" in features:
             cards = root / "TEAMSTAQ-CARDS.md"
             if not checked_path(cards, optional=True):
                 try:
@@ -158,14 +197,25 @@ def main(argv=None):
     operation = parser.add_mutually_exclusive_group()
     operation.add_argument("--show", action="store_true", help="Read saved preferences without changing files")
     operation.add_argument("--reconfigure", action="store_true", help="Replace saved selections explicitly")
+    parser.add_argument("--mode", choices=(*PRESETS, "custom"))
+    parser.add_argument("--features", help="Custom mode only. Comma-separated names or none: " + ", ".join(FEATURES))
     for key, options in CHOICES.items():
         parser.add_argument("--" + key.replace("_", "-"), choices=options)
     args = parser.parse_args(argv)
     selections = {key: getattr(args, key) for key in CHOICES}
-    if args.show and any(value is not None for value in selections.values()):
+    if args.show and any(value is not None for value in (*selections.values(), args.mode, args.features)):
         parser.error("--show cannot be combined with selections")
     if not args.show and any(value is None for key, value in selections.items() if key != "qa_merge"):
         parser.error("Supply all five selections: --tracker, --github, --dashboard, --mcp, --graphrag.")
+    if args.mode is not None:
+        selections["mode"] = args.mode
+    if (args.mode == "custom") != (args.features is not None):
+        parser.error("--features is required and only supported with --mode custom.")
+    if args.features is not None:
+        names = [] if args.features == "none" else [name.strip() for name in args.features.split(",")]
+        if any(name not in FEATURES for name in names) or len(set(names)) != len(names):
+            parser.error("Supply unique supported --features or none.")
+        selections["features"] = [name for name in FEATURES if name in names]
     try:
         root = project_root(args.root)
         directory = root / ".delivery-kit"

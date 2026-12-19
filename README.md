@@ -24,6 +24,41 @@ Describe what you want to ship. TeamStaq turns that goal into a plan and keeps e
 
 **This is not for your simple login page!** Use plain chat for a one-off website, a small fix or a task you can finish in one conversation. TeamStaq’s planning, handoffs and QA tracking cost extra tokens.
 
+## Choose how much of the workflow to hand over
+
+**Full Studio** is the default. Give TeamStaq a product goal and it coordinates planning, Kanban, development, QA and release preparation. Choose it when you want one place to see what’s planned, what’s been verified and what still needs your approval.
+
+**Orchestrator** is for teams with their own backlog, QA process and pull requests. Give TeamStaq a ready task, acceptance criteria and any constraints. It coordinates developers, runs focused smoke checks and returns changes, evidence and gaps to you. You skip the extra planning and release handoffs.
+
+**Custom** lets you pick responsibilities individually. For example, keep planning, Kanban and releases in your existing tools while TeamStaq coordinates development and independent QA.
+
+| Capability | Standard Codex | Full Studio | Orchestrator | Custom |
+| --- | :---: | :---: | :---: | :---: |
+| Write code, run tests and review changes on request | ✅ | ✅ | ✅ | ✅ |
+| Draft a plan or task list on request | ✅ | ✅ | ✅ | ✅ |
+| Delegate parallel work on supported hosts | ✅ | ✅ | ✅ | ✅ |
+| Manage milestones and break goals into slices | | ✅ | | Optional |
+| Assign a project manager to coordinate status | | ✅ | | Optional |
+| Maintain a Markdown or Linear Kanban board | | ✅ | | Optional |
+| Coordinate specialized departments and track ownership | | ✅ | ✅ | Optional |
+| Reuse workers and send only changes on follow-up | | ✅ | ✅ | Optional |
+| Require developer smoke checks before handoff | | ✅ | ✅ | Optional |
+| Route remaining checks to independent QA | | ✅ | | Optional |
+| Coordinate regression after slice completion | | ✅ | | Optional |
+| Prepare milestone builds, PRs and release notes | | ✅ | | Optional |
+| Maintain an indexed project knowledge base | | ✅ | ✅ | Optional |
+| Select instructions by role and task | | ✅ | ✅ | Optional |
+
+A checkmark means included. A blank means you manage that step yourself. The first three rows describe [Codex capabilities](https://developers.openai.com/codex/cli/features/). The remaining rows describe the ongoing TeamStaq workflow. Standard Codex here assumes no added project workflow. Available tools and permissions still apply.
+
+**Try it in the Coordinator chat**
+
+- **Full Studio** — “Plan the inventory overhaul, create cards and coordinate it through QA and release preparation.”
+- **Orchestrator** — “Implement the attached inventory task, run focused checks and send me the diff and evidence. I’ll handle the PR.”
+- **Custom** — “Keep my board and release process. Coordinate developers and QA, and use project knowledge and targeted context.”
+
+[Set or change your mode](INSTALL.md#workflow-modes). The mode controls responsibilities. Normal Work and Swarm control staffing. Enabling a feature never grants permission to merge, publish or deploy.
+
 ## Projected token use on long-running projects
 
 | Project scope | Astra alone | With TeamStaq | Projected savings |
@@ -31,7 +66,7 @@ Describe what you want to ship. TeamStaq turns that goal into a plan and keeps e
 | Mature application, 100 tasks | 5,200,000 | 3,730,000 | **1,470,000 (28.3%)** |
 | Large game, 250 tasks | 19,200,000 | 12,025,000 | **7,175,000 (37.4%)** |
 
-<sub><strong>Illustrative estimates only.</strong> Both scenarios budget the same number of tokens for writing code. The projected savings depend on how often the team avoids repeated explanations, rework and duplicate verification. Actual savings could be smaller or zero.</sub>
+<sub><strong>Illustrative Full Studio estimates only.</strong> Both scenarios budget the same number of tokens for writing code. The projected savings depend on how often the team avoids repeated explanations, rework and duplicate verification. Actual savings could be smaller or zero.</sub>
 
 [See the assumptions and detailed tables](#project-cost-assumptions) · [See measured retrieval results](#measured-context-retrieval)
 
@@ -40,14 +75,14 @@ Describe what you want to ship. TeamStaq turns that goal into a plan and keeps e
 Open a chat for your intended project in Codex and paste this request. Keep that chat as your **⭐ Coordinator** and send new work requests there so project decisions and delivery evidence stay together.
 
 ```text
-Act as my ⭐ Coordinator in this chat. Read INSTALL.md at https://github.com/CoreyRo/TeamStaq and ask for all six setup choices in one prompt. Then set up this project with my choices, preserve existing files, and verify setup.
+Act as my ⭐ Coordinator in this chat. Read INSTALL.md at https://github.com/CoreyRo/TeamStaq and ask for the workflow mode, any Custom features and six setup choices in one prompt. Then set up this project with my choices, preserve existing files, and verify setup.
 ```
 
-Codex needs access to the public source and permission to write in the project. The Coordinator asks once before setup about your tracker, GitHub, QA merge consent, dashboard, MCP and graph search. The defaults use project-local Markdown cards in `TEAMSTAQ-CARDS.md` and local MCP, with GitHub and the dashboard off and graph search deferred. The local workflow uses Python 3.10 or newer and needs no GitHub or Linear account. The [installation guide](INSTALL.md) covers direct Python use and manual Markdown setup.
+Codex needs access to the public source and permission to write in the project. The Coordinator asks once before setup about your workflow mode, tracker, GitHub, QA merge consent, dashboard, MCP and graph search. The defaults use project-local Markdown cards in `TEAMSTAQ-CARDS.md` and local MCP, with GitHub and the dashboard off and graph search deferred. The local workflow uses Python 3.10 or newer and needs no GitHub or Linear account. The [installation guide](INSTALL.md) covers direct Python use and manual Markdown setup.
 
-Start with a vertical slice: one outcome a person can exercise through the normal interface. For **Export filtered orders as CSV** (**EXPORT-01**), apply a status filter, select Export CSV, and verify the download contains the matching rows. Record the requested behavior, who owns it, and the observed result. Empty exports and special characters can be added as scenarios when they are in scope. A visible first slice gives the team feedback while changes are still small. Before assigning parallel work, confirm the host has available capacity and each worker has a ready task with its own write scope. One focused check per card keeps coordination light, while integrated checks catch failures that appear when the full workflow comes together.
+In Full Studio, start with a vertical slice, one outcome a person can exercise through the normal interface. For **Export filtered orders as CSV** (**EXPORT-01**), apply a status filter, select Export CSV, and verify the download contains the matching rows. Record the requested behavior, who owns it, and the observed result. Empty exports and special characters can be added as scenarios when they are in scope. A visible first slice gives the team feedback while changes are still small. Before assigning parallel work, confirm the host has available capacity and each worker has a ready task with its own write scope. One focused check per card keeps coordination light, while integrated checks catch failures that appear when the full workflow comes together.
 
-Ask “May QA merge approved changes after all gates pass?” as the sixth grouped setup choice. Default to **No** (`qa_merge=off`). The CLI accepts `--qa-merge on` or `--qa-merge off`. Enabling it requires `github=on`.
+Ask “May QA merge approved changes after all gates pass?” alongside the other preferences. Default to **No** (`qa_merge=off`). The CLI accepts `--qa-merge on` or `--qa-merge off`. Enabling it requires managed QA and release plus `github=on`.
 
 Use [delivery procedures](02-Delivery.md) for intake, QA, review and handoff. QA merging defaults off. Release requires separate approval.
 
@@ -55,7 +90,7 @@ Use [delivery procedures](02-Delivery.md) for intake, QA, review and handoff. QA
 
 TeamStaq keeps mandatory rules in AGENTS.md, loads procedures from skills when needed and keeps changing project state in local records. The [context compiler](CONTEXT.md) combines the kernel, triggered rules, ranked passages and scoped live work. Markdown stays authoritative. SQLite FTS5 handles ordinary retrieval without a server, model download or cloud account.
 
-After full setup, try this request from your project root.
+For Orchestrator, see the [owner-ready task walkthrough](RUNTIME.md#owner-ready-tasks). For Full Studio, try this request from your project root.
 
 ```sh
 python -B .delivery-kit/runtime/kit.py context get-context --role qa --operation ready_for_review --task "Check the filtered CSV download"
@@ -63,7 +98,7 @@ python -B .delivery-kit/runtime/kit.py context get-context --role qa --operation
 
 Use the [runtime guide](RUNTIME.md) for feedback, active assignments, checkpoints, recovery and the read-only MCP interface. The [optional CPU vector path](VECTORS.md) and [GraphRAG](04-GraphRAG-and-MCP.md) are separate choices. Keep exact-revision review, verified evidence, owner approval and release authority distinct.
 
-Try it with one already requested change. Fill in the [slice template](Templates/Slice.md), run the scenario, and record the result in the [evidence template](Templates/Evidence.md). Use [Markdown Kanban](.agents/skills/markdown-kanban/SKILL.md) to manage the local board. Adopt a dedicated board or automate checks when recurring upkeep justifies it.
+In Full Studio, try it with one already requested change. Fill in the [slice template](Templates/Slice.md), run the scenario, and record the result in the [evidence template](Templates/Evidence.md). Use [Markdown Kanban](.agents/skills/markdown-kanban/SKILL.md) to manage the local board. Adopt a dedicated board or automate checks when recurring upkeep justifies it.
 
 - [Install the kit](INSTALL.md) with Codex or Python and verify the local setup.
 - [Set up your project](01-Setup.md) and record its starting point.
@@ -73,7 +108,7 @@ Try it with one already requested change. Fill in the [slice template](Templates
 
 ## Project cost assumptions
 
-These scenarios compare a user managing development through ordinary Astra chats with a team using TeamStaq for the same scope. The plain-chat user manages tasks and QA through conversation, without a separate project memory, retrieval system or workflow kit.
+These scenarios compare a user managing development through ordinary Astra chats with a team using TeamStaq Full Studio for the same scope. The plain-chat user manages tasks and QA through conversation, without a separate project memory, retrieval system or workflow kit.
 
 Each row is an assumed token budget across the entire project. Count each activity once. For example, the QA row covers planned checks, while the duplicate row covers unnecessary repeats. The model budgets 5,100 extra instruction tokens per task for TeamStaq. It counts text exchanged about tests and builds, excluding machine time and infrastructure costs.
 

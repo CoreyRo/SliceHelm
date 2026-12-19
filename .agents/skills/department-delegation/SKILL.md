@@ -5,7 +5,11 @@ description: Assign scoped software work to functional owners and route evidence
 
 # Department delegation
 
-Route immediately. PM never tests.
+Check saved mode first. PM never tests. Apply the default routes below only to enabled features.
+
+- Orchestrator takes authorized tasks directly. Confirm outcome, acceptance, constraints and dependencies. Coordinate developers, smoke changes and return changes, evidence and gaps to the owner. No managed planning, board, PM, independent QA, PR or release.
+- Custom uses only selected features. Without planning use the supplied brief. Without PM the Coordinator receives status. Without Kanban use task references and skip tracker gates. Without orchestration keep execution local. Without smoke report coverage gaps. Without QA send evidence to the owner. Without release return PR and release work to the owner. Never infer approval.
+- Preserve explicit holds, reviews and mandatory checks. A disabled responsibility stays with the owner.
 
 - Coordinator → PM: every owner instruction. Wait for verified IDs and [slice links](../slice-planning/SKILL.md) before dispatch.
 - Department → PM: `<ID> In progress` on receipt. For non-testable completion include evidence.

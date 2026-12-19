@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import context_compiler as compiler
 import context_store as store
 import coordination
+import preferences
 from storage import read_state, state_directory
 
 
@@ -89,6 +90,8 @@ def refresh(db, root, paths=None, model_dir=None):
 
 
 def evidence(state, scope):
+    if scope in state.get("tasks", {}):
+        return {"smoke": state["tasks"][scope].get("smoke")}
     ids = {scope, *(row["id"] for row in state["issues"] if row.get("parentId") == scope)}
     return {"records": [{key: row.get(key) for key in ("id", "card", "kind", "revision", "summary", "criteria")}
                         for row in state["events"] if row.get("type") == "evidence" and row["card"] in ids],
@@ -101,8 +104,12 @@ def live_context(state, scope):
         return {"heldScopes": [key for key, cp in checkpoints.items() if cp.get("holds")]}
     rows = coordination.register(state, scope)
     cp = checkpoints.get(scope, {})
-    return {"scope": scope, "register": rows, "evidence": evidence(state, scope),
-            "checkpoint": {k: cp[k] for k in ("holds", "next", "changes", "blocker", "approval") if k in cp}}
+    result = {"scope": scope, "register": rows, "evidence": evidence(state, scope),
+              "checkpoint": {k: cp[k] for k in ("holds", "next", "changes", "blocker", "approval") if k in cp}}
+    if scope in state.get("tasks", {}):
+        task = state["tasks"][scope]
+        result["task"] = {k: task[k] for k in ("id", "title", "acceptance")}
+    return result
 
 
 @lru_cache(maxsize=1)
@@ -119,7 +126,7 @@ def validated_context(result):
     return result
 
 
-def compile_task(db, root, args, model_dir, readonly):
+def compile_task(db, root, args, model_dir, readonly, features):
     start = time.perf_counter()
     live = live_context(read_state(root), args.get("scope"))
     model = None
@@ -128,7 +135,8 @@ def compile_task(db, root, args, model_dir, readonly):
         model = vectors.model_key(model_dir)
     manifest = [tuple(row) for row in db.execute("SELECT path,hash FROM documents ORDER BY path")]
     implementation = compiler_identity()
-    key = hashlib.sha256(json.dumps([implementation, args, live, manifest, model], sort_keys=True).encode()).hexdigest()
+    identity = [implementation, args, live, manifest, model, sorted(features)]
+    key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     cached = db.execute("SELECT value FROM retrieval_cache WHERE key=?", (key,)).fetchone()
     if cached:
         try:
@@ -140,8 +148,8 @@ def compile_task(db, root, args, model_dir, readonly):
     if not cached:
         ranked = vectors.search_vectors(db, args["task"], model_dir) if model else []
         result = compiler.compile_context(db, args["task"], args["role"], args.get("budget"),
-                                          args.get("operation", ""), vector_ids=ranked, live=live)
-        result["ranking"] = "hybrid" if ranked else "fts5"
+                                          args.get("operation", ""), vector_ids=ranked, live=live, features=features)
+        result["ranking"] = ("hybrid" if ranked else "fts5") if {"knowledge", "context"} <= features else "mandatory"
     validated_context(result)
     result["cacheHit"] = bool(cached)
     metric = {"estimatedTokens": result["estimatedTokens"], "cacheHit": bool(cached),
@@ -158,7 +166,34 @@ def compile_task(db, root, args, model_dir, readonly):
     return result
 
 
+def verify_mode_sources(db, root, features):
+    """Never silently suppress owner edits when filtering installed procedures."""
+    affected = set(compiler.mode_procedures(features))
+    affected.update(key for key, feature in compiler.SKILL_FEATURES.items() if feature not in features)
+    if not affected:
+        return
+    paths = {f".agents/skills/{key}/SKILL.md" for key in affected} | {compiler.CLOSE}
+    for path, digest in db.execute("SELECT path,hash FROM documents"):
+        if path not in paths:
+            continue
+        mirror = store.checked_path(root, Path(".delivery-kit", "plugin", *Path(path).parts[1:]))
+        if mirror.is_file():
+            installed = store.read_source(mirror)
+            if store.fingerprint(installed) == digest:
+                continue
+            local = store.read_source(store.checked_path(root, path))
+            if local.replace("\r\n", "\n") == installed.replace("\r\n", "\n"):
+                continue
+        raise ValueError(f"Managed procedure differs from its installed mirror or mirror is missing: {path}. "
+                         "Read the governing Markdown and reconcile local edits before mode filtering.")
+
+
 def query(root, name, args, *, readonly=True, model_dir=None):
+    features = preferences.enabled_features(root)
+    if not {"knowledge", "context"} <= features:
+        model_dir = None
+        if name == "search_knowledge":
+            raise ValueError("Knowledge search requires both knowledge and context features.")
     if name == "get_changes_since":
         return coordination.operate(read_state(root), SimpleNamespace(operation="resume", slice=args["checkpoint"]))
     if name == "get_evidence":
@@ -176,21 +211,32 @@ def query(root, name, args, *, readonly=True, model_dir=None):
             if readonly:
                 raise ValueError("Run context sync or read the governing Markdown directly.")
             refresh(db, root, model_dir=model_dir)
+        verify_mode_sources(db, root, features)
         if name in ("get_context", "get_rules") and not any(name in indexed(db) for name in KERNEL):
             raise ValueError("Missing project kernel. Read governing Markdown directly.")
         if name == "get_rules":
-            return validated_context(compiler.rules(db, args["role"], args["operation"]))
+            return validated_context(compiler.rules(db, args["role"], args["operation"], features))
         if name == "get_skill":
-            return compiler.skill(db, args["skill_id"])
+            return compiler.skill(db, args["skill_id"], features)
         if name == "get_dependencies":
-            return compiler.dependencies(db, args["id"])
+            return compiler.dependencies(db, args["id"], features)
         if name == "search_knowledge":
-            query_text = args["query"]
-            return [dict(db.execute(
-                "SELECT d.path,d.hash AS revision,c.start_line,c.end_line,c.text "
-                "FROM chunks c JOIN documents d ON c.document_id=d.id WHERE c.id=?", (key,)).fetchone())
-                    for key in store.search(db, query_text, limit=8)]
-        return compile_task(db, root, args, model_dir, readonly)
+            index = compiler.Index(db, features=features)
+            results = []
+            for key in store.search(db, args["query"], limit=8):
+                chunk = db.execute("SELECT * FROM chunks WHERE id=?", (key,)).fetchone()
+                doc = chunk["document_id"]
+                if doc not in index.documents:
+                    continue
+                if doc in index.summaries:
+                    chunk = index.chunks([doc])[0]
+                passage = index.passage(chunk, False)
+                passage.pop("mandatory")
+                passage["revision"] = index.documents[doc]["hash"]
+                if passage not in results:
+                    results.append(passage)
+            return results
+        return compile_task(db, root, args, model_dir, readonly, features)
 
 
 def run(root, argv):
@@ -216,6 +262,11 @@ def run(root, argv):
     if action == "get-context" and args["budget"] is not None and not 1 <= args["budget"] <= 64000:
         parser.error("Budget must be between 1 and 64000.")
     if action in ("sync", "migrate", "metrics"):
+        features = preferences.enabled_features(root)
+        if not {"knowledge", "context"} <= features:
+            model = None
+            if action == "migrate":
+                parser.error("Knowledge migration requires both knowledge and context features.")
         with closing(store.connect(root, readonly=action == "metrics")) as db:
             if action == "metrics":
                 result = [json.loads(row[0]) for row in db.execute("SELECT data FROM metrics ORDER BY rowid DESC")]

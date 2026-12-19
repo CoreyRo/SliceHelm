@@ -7,7 +7,7 @@ description: Run routine software assignments with small context, direct executi
 
 Follow [context efficiency](../context-efficiency/SKILL.md) for context retrieval and worker reuse.
 
-Before assigning work, follow [PM intake and department routing](../department-delegation/SKILL.md). Wait for PM card IDs. PM never tests.
+Delegate only with orchestration enabled. Follow [mode-aware intake](../department-delegation/SKILL.md). Wait for card IDs only with Kanban enabled. PM never tests.
 
 Use for everyday requests, routine fixes, and scoped delivery. Start with the requested result, the closest governing instructions, and the relevant source or card in the selected tracker. Give workers any saved integration choices that affect their checks or handoff.
 

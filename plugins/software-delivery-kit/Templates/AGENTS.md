@@ -12,7 +12,8 @@ Replace bracketed placeholders and remove this instruction after adapting the fi
 ## Authorization and work
 
 - Track only work the owner explicitly requests. Record incidental findings in the handoff for an owner decision.
-- Plan an end-to-end slice and its scenario cards before implementation. Confirm scope, acceptance, owner, and dependencies. Preserve uncommitted and unsaved work.
+- Read the saved workflow mode before routing. Full Studio manages all stages. Orchestrator takes owner-ready work, coordinates developers and returns smoke evidence to the owner. Custom delegates only enabled features. Preserve owner approvals and mandatory checks.
+- Plan slices only with planning enabled and manage cards only with Kanban enabled. Confirm scope, acceptance, owner, and dependencies. Preserve uncommitted and unsaved work.
 - Use a single owner for overlapping write scope. Delegate only within available authority and independent scope. Give each worker an acceptance check and a handoff target.
 - Follow [review rules]. Merge, publish, or release only under [approval rules].
 
@@ -26,4 +27,4 @@ Replace bracketed placeholders and remove this instruction after adapting the fi
 | Full regression after slice completion | [replace with project procedure] |
 | Milestone build or explicit earlier request | [replace with project procedure] |
 
-Use the installed TeamStaq rules and any project overrides. Delegate procedures to the relevant skills. Keep changing assignments, approvals and checkpoint evidence in the tracker and local state. Use pause-resume to reconcile interrupted work before acting.
+Use the installed TeamStaq rules and any project overrides. Delegate procedures to the relevant skills. Keep changing assignments, approvals and checkpoint evidence in authorized local state and any enabled tracker. Use pause-resume to reconcile interrupted work before acting.

@@ -5,7 +5,7 @@ description: Plan focused smoke checks, uncovered acceptance testing and integra
 
 # Verification evidence
 
-Follow [direct routing](../department-delegation/SKILL.md). Keep these gates distinct.
+Apply only enabled verification stages. Return evidence and gaps to the owner for disabled stages. Do not treat skipped checks as passes. Follow [direct routing](../department-delegation/SKILL.md). Keep these gates distinct.
 
 - Department smoke loop: check changed behavior and dependencies, fix failures and verify affected checks until passing or blocked. Send QA the passing evidence, changed paths and gaps.
 - QA card acceptance: quickly exercise only uncovered user paths and failure cases. Never repeat verified smoke. Return defects to the owner.

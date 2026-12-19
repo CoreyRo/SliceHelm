@@ -5,6 +5,8 @@ description: Plan coherent milestones, vertical software slices, acceptance crit
 
 # Slice planning
 
+Use this procedure only when `planning` is enabled. Leave disabled work to the owner.
+
 Coordinator owns milestone boundaries, vertical slices, scope and sequencing. Match reasoning to complexity within owner settings. Use lower-cost execution for administration.
 
 Define the authorized user outcome through a normal entry point, exclusions, failure cases, observable acceptance and release gates. Group coherent outcomes under a milestone with completion criteria. Give each child an owner, exclusive resources, dependencies and checks. Reconcile changed scope without dropping earlier commitments.

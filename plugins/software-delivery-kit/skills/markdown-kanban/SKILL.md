@@ -5,6 +5,8 @@ description: Review a TeamStaq Markdown board, recommend ready cards for an auth
 
 # Markdown Kanban
 
+Use this procedure only when `kanban` is enabled. Leave disabled work to the owner.
+
 Use when asked to review a local Markdown board, find ready work, or update a named card. Read the project's `.delivery-kit/preferences.json` to confirm the selected tracker and reread it on resume. Use this workflow with `tracker` set to `markdown`. Read `TEAMSTAQ-CARDS.md` at the project root as the board of record. If the settings or board are missing, report what is missing and use the installation or reconfiguration workflow if authorized. Keep board status in the Markdown board. On a switch to Linear, use the selected tracker and leave the Markdown board intact.
 
 The default board uses a level-two heading `## [SLICE-ID] — [User outcome]` for each parent and a level-three heading `### [SLICE-ID.1] — [Testable scenario]` for each child. Replace bracketed placeholders with stable, unique IDs and meaningful titles. Card metadata uses the bullet labels `Parent`, `Milestone`, `Status`, `Owner`, `Blocked by`, and `Acceptance`. A parent has `Parent: none`, a `Children` field containing child IDs and an `Integrated evidence` field. A child names its parent ID in `Parent`, the same milestone ID in `Milestone`, and has an `Evidence` field. Verify declared relationships in both directions. Legacy records without these fields remain readable; reconcile missing relationships with [slice planning](../slice-planning/SKILL.md) before implementation.

@@ -11,8 +11,9 @@ import sys
 from pathlib import Path
 
 import context as operational
+from preferences import enabled_features, read_preferences
 from storage import initialized, locked_state, read_state
-from workflow import execute, packet, register, summary
+from workflow import execute, packet, register, require_feature, summary
 
 MODULES = ("context", "coordination", "dashboard", "knowledge", "integrations", "evidence")
 COMMAND_MODULES = {name: name for name in MODULES} | {"build-cache": "build_cache"}
@@ -52,11 +53,28 @@ def _root(path):
     return root
 
 
+def _available_tools(root):
+    if root is None:
+        return set(TOOLS)
+    features = enabled_features(root)
+    settings = read_preferences(root / ".delivery-kit" / "preferences.json")
+    if settings and settings["mcp"] == "off":
+        return set()
+    names = set(operational.TOOLS)
+    if "knowledge" in features:
+        names.add("search")
+    if not {"knowledge", "context"} <= features:
+        names.discard("search_knowledge")
+    if "kanban" in features:
+        names.update(("status", "packet"))
+    return names
+
+
 def _tool_call(root, params):
     if root is None or not initialized(root):
         raise ValueError("Launch MCP with an explicitly approved, initialized project root.")
     name = params.get("name")
-    if not isinstance(name, str) or name not in TOOLS:
+    if not isinstance(name, str) or name not in _available_tools(root):
         raise ValueError("Unknown read-only tool.")
     args = params.get("arguments", {})
     properties = TOOLS[name][1]
@@ -80,7 +98,8 @@ def _tool_call(root, params):
     return summary(state) if name == "status" else packet(state, args["id"])
 
 
-def _tool_catalog():
+def _tool_catalog(root=None):
+    available = _available_tools(root)
     return [
         {
             "name": name, "description": description,
@@ -90,7 +109,7 @@ def _tool_catalog():
             },
             "annotations": {"readOnlyHint": True, "openWorldHint": False},
         }
-        for name, (description, properties) in TOOLS.items()
+        for name, (description, properties) in TOOLS.items() if name in available
     ]
 
 
@@ -147,7 +166,11 @@ def mcp(root):
         elif method == "ping":
             result = {}
         elif method == "tools/list":
-            result = {"tools": _tool_catalog()}
+            try:
+                result = {"tools": _tool_catalog(root)}
+            except (OSError, ValueError, TypeError):
+                _error(request_id, -32603, "Check local project preferences.")
+                continue
         elif method == "tools/call":
             try:
                 if root is None:
@@ -176,8 +199,19 @@ def _forward(argv):
     root_parser = argparse.ArgumentParser(add_help=False)
     root_parser.add_argument("--root", default=".")
     args, remainder = root_parser.parse_known_args(argv[1:])
+    root = _root(args.root)
+    features = enabled_features(root)
+    gate = {"knowledge": "knowledge", "integrations": "kanban",
+            "dashboard": "kanban", "evidence": "kanban"}.get(argv[0])
+    if gate:
+        require_feature(features, gate)
+    if argv[0] == "integrations" and "sync" in remainder:
+        settings = read_preferences(root / ".delivery-kit" / "preferences.json")
+        if settings and (("github" in remainder and settings["github"] != "on") or
+                         ("linear" in remainder and settings["tracker"] != "linear")):
+            raise ValueError("This integration is disabled in project preferences.")
     module = importlib.import_module(COMMAND_MODULES[argv[0]])
-    return module.run(_root(args.root), remainder) or 0
+    return module.run(root, remainder) or 0
 
 
 def main(argv=None):
@@ -221,16 +255,18 @@ def main(argv=None):
             return 0
         root = _root(options.root or ".")
         if args.command == "init":
+            features = enabled_features(root)
+            example = not args.empty and {"planning", "kanban"} <= features
             with locked_state(root) as state:
                 new = not initialized(root)
-                if new and not args.empty:
+                if new and example:
                     state["issues"].extend(EXAMPLE)
             if operational.defaults(root):
                 try:
                     operational.initialize(root)
                 except (sqlite3.Error, ValueError, OSError) as exc:
                     print(f"Local context unavailable ({exc}). Read project Markdown directly.", file=sys.stderr)
-            result = {"initialized": True, "exampleAdded": new and not args.empty}
+            result = {"initialized": True, "exampleAdded": new and example}
         elif args.command == "doctor":
             result = {
                 "python": ".".join(map(str, sys.version_info[:3])),

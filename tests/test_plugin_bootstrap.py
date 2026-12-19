@@ -24,7 +24,7 @@ REVISION = "a" * 40
 CLOSE = Path("skills/slice-operations/references/close.md")
 
 
-def make_archive(*, extra=None, omit_recent=False, omit_close=(), legacy=False):
+def make_archive(*, extra=None, omit_recent=False, omit_preferences=False, omit_close=(), legacy=False):
     contents = BytesIO()
     prefix = f"TeamStaq-{REVISION}/"
     plugin = ROOT / "plugins" / "software-delivery-kit"
@@ -35,6 +35,24 @@ def make_archive(*, extra=None, omit_recent=False, omit_close=(), legacy=False):
             relative = path.relative_to(base)
             name = prefix + path.relative_to(ROOT).as_posix()
             if relative == CLOSE and (legacy or side in omit_close):
+                return
+            if omit_preferences and relative == Path("runtime/preferences.py"):
+                return
+            if omit_recent and relative == Path("runtime/kit.py"):
+                # Pre-profile bootstraps only need init and doctor. A modern kit
+                # with its required preferences module removed is a broken package.
+                archive.writestr(name, """import json, sys
+from pathlib import Path
+from storage import locked_state, initialized
+root = Path(sys.argv[2])
+if sys.argv[3] == 'init':
+    with locked_state(root):
+        pass
+elif sys.argv[3] == 'doctor':
+    print(json.dumps(dict(initialized=initialized(root))))
+else:
+    raise ValueError(sys.argv)
+""")
                 return
             if legacy and relative == Path("skills/slice-operations/SKILL.md"):
                 archive.writestr(name, "# Slice operations before selective loading")
@@ -81,6 +99,13 @@ class BootstrapTests(unittest.TestCase):
                 with self.assertRaises(install.InstallError):
                     run_bootstrap(target, make_archive(omit_close=omitted))
                 self.assertEqual(list(target.iterdir()), [])
+
+    def test_mode_runtime_missing_preferences_is_rejected_before_writing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory).resolve()
+            with self.assertRaisesRegex(install.InstallError, "requires preferences.py"):
+                run_bootstrap(target, make_archive(omit_preferences=True))
+            self.assertEqual(list(target.iterdir()), [])
 
     def test_archive_before_new_skills_and_preferences_remains_installable(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -5,6 +5,8 @@ description: Reconcile scoped tracker cards with actual ownership, dependencies,
 
 # Board reconciliation
 
+Use this procedure only when `kanban` is enabled. Leave disabled work to the owner.
+
 PM reconciles the [approved tracker](../project-administration/SKILL.md) without testing. Read the whole scoped board at intake, scope changes and closure. Otherwise inspect only changed cards and affected dependencies.
 
 Compare tracker, register, implementation, QA verdicts and release records. Use `coordination reconcile` where available.
