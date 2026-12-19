@@ -2,17 +2,15 @@
 
 import argparse
 from dataclasses import dataclass
-import os
 from pathlib import Path
 import stat
 import sys
-from tempfile import NamedTemporaryFile
 
 # Running a preview must leave both checkouts and the target untouched.
 sys.dont_write_bytecode = True
 SOURCE_ROOT = Path(__file__).absolute().parents[1]
 sys.path.insert(0, str(SOURCE_ROOT))
-from install import audit_instructions, COMPANION, INSTRUCTIONS, InstallError, inspect_path, _source_files, _validate_close_reference, _validate_workflow
+from install import _trusted_module, audit_instructions, COMPANION, INSTRUCTIONS, InstallError, inspect_path, _source_files, _validate_close_reference, _validate_workflow
 
 
 PLUGIN_ROOTS = (Path("plugins/teamstaq"), Path("plugins/software-delivery-kit"))
@@ -101,71 +99,6 @@ def _plan(source, baseline, target):
     return changes
 
 
-def _make_parents(path, created):
-    if inspect_path(path, directory=True):
-        return
-    _make_parents(path.parent, created)
-    path.mkdir()
-    created.append(path)
-
-
-def _replace(path, expected, desired):
-    """Publish one complete file and refuse unexpected changes since planning."""
-    if _read(path) != expected:
-        raise InstallError(f"Target changed during update: {path}")
-    if desired is None:
-        path.unlink()
-        return
-
-    with NamedTemporaryFile(dir=path.parent, prefix=".teamstaq-update-", delete=False) as temp:
-        staged = Path(temp.name)
-        try:
-            temp.write(desired.contents)
-            temp.close()
-            staged.chmod(desired.mode)
-            if _read(path) != expected:
-                raise InstallError(f"Target changed during update: {path}")
-            if expected is None:
-                # Windows rename fails on collision. POSIX rename would replace.
-                if os.name == "nt":
-                    os.rename(staged, path)
-                else:
-                    os.link(staged, path)
-            else:
-                os.replace(staged, path)
-        finally:
-            staged.unlink(missing_ok=True)
-
-
-def _apply(changes):
-    pending = [change for change in changes if change.action in {"create", "update"}]
-    applied = []
-    directories = []
-    try:
-        for change in pending:
-            _make_parents(change.destination.parent, directories)
-            mode = change.before.mode if change.before else change.after.mode
-            result = FileState(change.after.contents, mode)
-            _replace(change.destination, change.before, result)
-            applied.append((change, result))
-    except (OSError, InstallError, KeyboardInterrupt):
-        failed = []
-        for change, result in reversed(applied):
-            try:
-                _replace(change.destination, result, change.before)
-            except (OSError, InstallError):
-                failed.append(str(change.destination))
-        for directory in reversed(directories):
-            try:
-                if inspect_path(directory, directory=True):
-                    directory.rmdir()
-            except (OSError, InstallError):
-                failed.append(str(directory))
-        if failed:
-            raise InstallError("Rollback could not restore " + ", ".join(failed))
-        raise
-
-
 def main(argv=None, *, source=SOURCE_ROOT):
     parser = argparse.ArgumentParser(
         description="Compare installed TeamStaq files against a clean checkout of the installed release. "
@@ -186,12 +119,15 @@ def main(argv=None, *, source=SOURCE_ROOT):
         if any(change.action == "conflict" for change in changes):
             print("Conflicts prevent the update. No files written.", file=sys.stderr)
             return 1
+        root = args.target.absolute()
+        plan = [(item.destination.relative_to(root), item.before.contents if item.before else None,
+                 item.after.contents, item.after.mode) for item in changes]
+        _trusted_module(runtime, "lifecycle").apply(root, plan, preview=not args.apply)
         if args.apply:
-            _apply(changes)
             print("Update complete.")
         else:
             print("Preview only. No files written.")
-    except (InstallError, OSError, KeyboardInterrupt) as exc:
+    except (InstallError, OSError, ValueError, KeyboardInterrupt) as exc:
         print(f"Update stopped: {exc or 'interrupted'}", file=sys.stderr)
         return 1
     return 0

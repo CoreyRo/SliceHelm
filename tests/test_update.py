@@ -255,7 +255,7 @@ class UpdateTests(unittest.TestCase):
                 raise OSError("simulated publication failure")
             return replace(source, destination)
 
-        with patch.object(update.os, "replace", side_effect=fail_on_last_update):
+        with patch.object(os, "replace", side_effect=fail_on_last_update):
             code, text = self.run_update("--apply")
         self.assertEqual(code, 1, text)
         self.assertIn("simulated publication failure", text)

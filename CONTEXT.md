@@ -68,7 +68,7 @@ The operation routes include `planning`, `feedback_intake`, `delegate`, `task_co
 
 Run `python -B scripts/benchmark_context.py` from the kit checkout. Add `--model-dir PATH` for an approved local model. The same four synthetic tasks cover feedback, QA, interruption and paraphrase. Failure to retain every required rule or returning stale material fails the benchmark. Inspect recall and unexpected documents too. The fixture measures retrieval, not task quality or billing.
 
-Use `context metrics` to inspect up to 500 local CLI compile samples. Compare identical tasks, budgets, corpus revisions and model settings. Separate cold and warm results and count cache hits over total requests. Compare completed-task quality and cost only with approved acceptance results and actual usage records. Never infer billed savings from a character estimate.
+After opting in with `metrics enable`, use `context metrics` to inspect up to 500 local CLI compile samples. Compare identical tasks, budgets, corpus revisions and model settings. Separate cold and warm results and count cache hits over total requests. Compare completed-task quality and cost only with approved acceptance results and actual usage records. Never infer billed savings from a character estimate.
 
 ## Measurements from the workflow upgrade
 
@@ -88,7 +88,7 @@ After a full `get_context` response, the same worker can supply `kernelReceipt` 
 
 ### Current instruction delivery
 
-Run `python -B scripts/benchmark_login.py` with `tiktoken` and the `o200k_base` vocabulary. Across six stages, fresh workers received 7,894 passage tokens. Returning workers received 5,971. With three verified stage decisions they received 4,147, a 47.5% reduction from fresh workers. The script also reports 10,067 tokens for carrying prior procedures forward manually. That column models a specific handoff habit. It does not represent an average chat user.
+Run `python -B scripts/benchmark_login.py` with `tiktoken` and the `o200k_base` vocabulary. Across six stages, fresh workers received 7,852 passage tokens. Returning workers received 5,950. With three verified stage decisions they received 4,126, a 47.5% reduction from fresh workers. The script also reports 10,025 tokens for carrying prior procedures forward manually. That column models a specific handoff habit. It does not represent an average chat user.
 
 For [retrieval results](BENCHMARKS.md#measured-context-retrieval), add `--tokens` to the context benchmark. The two fixtures measure different work and their savings overlap.
 
@@ -114,4 +114,4 @@ Default delivery checks current scoped state on each request. Supported Full Stu
 
 Use `--delivery full` to recover original passages and live state. Use `--delivery compact` for clients that decode the returned citation columns and source table. Retrieval options are described in [local vectors](VECTORS.md).
 
-For a scoped request, set `--recipient` to a stable worker identifier. Keep the complete live snapshot and its liveReceipt together. Only clients that can reconstruct snapshots should pass `--live-receipt` (MCP live_receipt) next time. If live is present replace the snapshot. For liveDelta call `context_delta.restore(previous, liveDelta, identity, previousReceipt, liveReceipt)` with identity equal to [resolved project path, scope, role, sorted enabled features, recipient]. Save only after verification. A missing base, changed chat, failed reconstruction or lost context requires a full request without receipts. The checkpoint is current on every delta. MCP snapshots last only for the server session.
+For a scoped request, set `--recipient` to a stable worker identifier. Keep the complete live snapshot and its liveReceipt together. Only clients that can reconstruct snapshots should pass `--live-receipt` (MCP live_receipt) next time. If live is present replace the snapshot. For liveDelta call `context_delta.restore(previous, liveDelta, identity, previousReceipt, liveReceipt)` with identity equal to [resolved project path, scope, role, sorted list of enabled features plus the string "workflow:" followed by workflowRevision, recipient]. Save only after verification. A missing base, changed chat, failed reconstruction or lost context requires a full request without receipts. The checkpoint is current on every delta. MCP snapshots last only for the server session.

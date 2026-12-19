@@ -2,7 +2,7 @@
 
 ## Coordinator chat
 
-Keep one leading ⭐ on the primary Coordinator chat at setup and resume. Follow [project administration](.agents/skills/project-administration/SKILL.md) for supported changes and readback.
+Follow [project administration](.agents/skills/project-administration/SKILL.md) for TeamStaq install, update, optimization and ⭐ Coordinator continuity.
 
 ## Project preferences
 

@@ -12,8 +12,8 @@ Same app or game, same coding budget. A casual user asks Astra to handle plannin
 
 | Estimated project totals | Casual user in plain Astra | Optimized TeamStaq | Tokens saved |
 | --- | ---: | ---: | ---: |
-| Mature app · 100 tasks | 5,200,000 | 3,634,700 | **1,565,300 (30.1%)** |
-| Large game · 250 tasks | 19,200,000 | 11,786,750 | **7,413,250 (38.6%)** |
+| Mature app · 100 tasks | 5,200,000 | 3,632,600 | **1,567,400 (30.1%)** |
+| Large game · 250 tasks | 19,200,000 | 11,781,500 | **7,418,500 (38.6%)** |
 
 <sub>Illustrative estimates. Savings depend on avoided rework and repeated context. TeamStaq can cost more on small tasks. [See the budgets, estimated reprompts and assumptions](BENCHMARKS.md#project-cost-assumptions).</sub>
 
@@ -21,7 +21,7 @@ Same app or game, same coding budget. A casual user asks Astra to handle plannin
 
 | What we measured | Baseline | Optimized | Fewer tokens |
 | --- | ---: | ---: | ---: |
-| Six workflow stages · fresh agents vs. returning agents with verified handoffs | 7,894 | 4,147 | **47.5%** |
+| Six workflow stages · fresh agents vs. returning agents with verified handoffs | 7,852 | 4,126 | **47.5%** |
 | Four knowledge lookups · routed files vs. SQLite search | 551 | 277 | **49.7%** |
 
 SQLite retrieval found **7/7 required rules** and **11/11 expected document matches**, with three extra matches and no stale passages. These synthetic benchmarks measure instruction text and retrieval quality. They don’t measure coding accuracy or total costs against Astra.
@@ -57,7 +57,8 @@ Blank cells mean you manage that step. [Standard Codex features](https://develop
 
 - **Local-first retrieval** uses SQLite FTS5 with optional vector search, MCP and GraphRAG.
 - **Returning agents** receive changed requirements and board updates. QA reuses valid evidence and checks uncovered scenarios.
-- **Existing projects** keep their instructions. TeamStaq flags conflicting settings and supports backup and recovery.
+- **[Existing projects](LIFECYCLE.md)** keep their instructions and work in progress. Reuse departments, refresh returning workers, [import project knowledge](MIGRATION.md) and recover managed files.
+- **[Local diagnostics](DIAGNOSTICS.md)** flag stale context and ownership gaps. Preview reversible cleanup or run it on request. Usage counters are opt-in.
 
 **This is not for your simple login page!** For a one-off website or a small fix, start with plain chat.
 

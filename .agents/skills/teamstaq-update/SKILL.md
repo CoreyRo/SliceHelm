@@ -5,7 +5,7 @@ description: Use when the project owner says “Update TeamStaq” or asks to re
 
 # Update TeamStaq
 
-Run from the project's Coordinator chat. Confirm the project root and read its instructions. Identify which surfaces exist and which the request covers. Read and preserve `.delivery-kit/preferences.json` and `TEAMSTAQ-CARDS.md` where present. An update request covers retrieval of official TeamStaq source for verification. With `github=off`, skip GitHub project actions and PRs. Skip dashboard and GraphRAG operations during the update. With `mcp=off`, skip MCP configuration and probes.
+Verify the existing Coordinator through [project administration](../project-administration/SKILL.md) before any chat action. Confirm the project root and read its instructions. Identify which surfaces exist and which the request covers. Read and preserve `.delivery-kit/preferences.json` and, only for enabled Markdown Kanban, `TEAMSTAQ-CARDS.md` where present. An update request covers retrieval of official TeamStaq source for verification. With `github=off`, skip GitHub project actions and PRs. Skip dashboard and GraphRAG operations during the update. With `mcp=off`, skip MCP configuration and probes.
 
 - **Source checkout:** A Git clone of `https://github.com/CoreyRo/TeamStaq.git`.
 - **Project installation:** Project-local skills, guidance, templates and, for a full setup, runtime and plugin files under `.delivery-kit/`. Older setups may omit this skill or use a subset of files.
@@ -64,11 +64,15 @@ This command refreshes a marketplace snapshot. Inspect the installed plugin sepa
 
 ## Verify and roll back
 
-For upgraded full setups preserve local preferences, checkpoints and the tracker. Run `python -B .delivery-kit/runtime/kit.py context sync` from the target with the approved sources, then check `context get-index-health` and a known task. Do not auto-migrate other indexes. Run the TeamStaq doctor for full setups. Compare the resulting health to the existing installation. Open a fresh trusted Codex session in the project, check that the updated `teamstaq-update` skill and the project's existing TeamStaq skills are discoverable, and confirm the expected copies load. With `mcp=on`, use `codex mcp list` as a configuration check, then verify the configured local TeamStaq server with a client handshake and `tools/list`. When MCP is on and an approved local literal index already exists, use a read-only query against that index for a known result. When MCP is on, report absent or unreachable MCP separately from skill discovery.
+Follow [project lifecycle](../project-administration/SKILL.md#project-lifecycle) for discovery, approved migrations, instruction reconciliation and roster refresh. Verify local policy, domain rules, assignments and holds survived. Report pending refreshes separately. A local upgrade cannot confirm that a chat received new instructions.
+
+For upgraded full setups preserve local preferences, checkpoints and the tracker. Only with context enabled and approved indexing, run `python -B .delivery-kit/runtime/kit.py context sync` from the target with the approved sources, then check `context get-index-health` and a known task. Do not auto-migrate other indexes. Run the TeamStaq doctor for full setups. Compare the resulting health to the existing installation. In the trusted project session, check that the updated `teamstaq-update` skill and the project's existing TeamStaq skills are discoverable, and confirm the expected copies load. With `mcp=on`, use `codex mcp list` as a configuration check, then verify the configured local TeamStaq server with a client handshake and `tools/list`. When MCP is on and an approved local literal index already exists, use a read-only query against that index for a known result. When MCP is on, report absent or unreachable MCP separately from skill discovery.
 
 ```sh
 python -B "TARGET/.delivery-kit/runtime/kit.py" doctor --root "TARGET"
 ```
+
+For a runtime-managed change preview `kit.py rollback` and check the affected paths before an authorized `rollback --apply`. Confirm the recovery record covers this change. For manual updates use the matching file backups.
 
 If project verification fails, restore backed-up files only if their current bytes still match what the update wrote. Remove only files created by this update that still match their staged bytes. Recheck health and leave concurrent changes for the owner to review. For a marketplace rollback, use a supported version-selection or restore action if the client offers one and the owner authorizes it. Otherwise report that the prior installed revision cannot be restored through the available interface.
 

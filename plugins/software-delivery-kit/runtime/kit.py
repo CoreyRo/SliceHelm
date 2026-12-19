@@ -16,7 +16,12 @@ from storage import initialized, locked_state, read_state
 from workflow import execute, packet, register, require_feature, summary
 
 MODULES = ("instructions", "context", "coordination", "dashboard", "knowledge", "integrations", "evidence")
-COMMAND_MODULES = {name: name for name in MODULES} | {"build-cache": "build_cache"}
+GROUPED = {"repair": "lifecycle", "rollback": "lifecycle", "uninstall": "lifecycle",
+           "metrics": "diagnostics", "optimize": "diagnostics"}
+COMMAND_MODULES = {name: name for name in MODULES} | GROUPED | {
+    "build-cache": "build_cache", "policy": "policy", "adopt": "adoption",
+    "refresh": "continuity", "migrate": "migration",
+}
 PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
 MAX_FRAME = 64 * 1024
 MAX_RESULT = 256 * 1024
@@ -201,7 +206,13 @@ def _forward(argv):
     root_parser.add_argument("--root", default=".")
     args, remainder = root_parser.parse_known_args(argv[1:])
     root = _root(args.root)
+    if argv[0] in GROUPED:
+        result = importlib.import_module(GROUPED[argv[0]]).run(root, [argv[0], *remainder])
+        return _emit(result)
     features = enabled_features(root)
+    if argv[0] == "migrate":
+        require_feature(features, "knowledge")
+        require_feature(features, "context")
     gate = {"knowledge": "knowledge", "integrations": "kanban",
             "dashboard": "kanban", "evidence": "kanban"}.get(argv[0])
     if gate:
@@ -212,7 +223,69 @@ def _forward(argv):
                          ("linear" in remainder and settings["tracker"] != "linear")):
             raise ValueError("This integration is disabled in project preferences.")
     module = importlib.import_module(COMMAND_MODULES[argv[0]])
-    return module.run(root, remainder) or 0
+    return _emit(module.run(root, remainder))
+
+
+def _emit(result):
+    if isinstance(result, (dict, list)):
+        print(json.dumps(result, indent=2))
+        return 0
+    return result or 0
+
+
+def _probe(root):
+    """Exercise this trusted runtime only. Never execute a project-provided launch command."""
+    import subprocess
+    settings = read_preferences(root / ".delivery-kit/preferences.json")
+    if not settings or settings["mcp"] != "on":
+        return {"status": "disabled"}
+    entry = Path(__file__).resolve()
+    launcher = ("import sys,runpy;sys.path.insert(0,sys.argv.pop(1));"
+                "sys.argv=sys.argv[1:];runpy.run_path(sys.argv[0],run_name='__main__')")
+    messages = [{"jsonrpc": "2.0", "id": i, "method": method}
+                for i, method in enumerate(("initialize", "tools/list"))]
+    payload = "".join(json.dumps(m) + "\n" for m in messages).encode()
+    try:
+        child = subprocess.run([sys.executable, "-I", "-B", "-c", launcher, str(entry.parent),
+                                str(entry), "--root", str(root), "mcp"], input=payload, timeout=15,
+                               capture_output=True, check=True)
+        hello, catalog = [json.loads(line)["result"] for line in child.stdout.splitlines()]
+        tools = {row["name"] for row in catalog["tools"]}
+        if hello["serverInfo"]["name"] == "teamstaq" and tools == _available_tools(root):
+            return {"status": "verified", "tools": len(tools)}
+    except (subprocess.SubprocessError, ValueError, OSError, KeyError, TypeError):
+        pass
+    return {"status": "failed"}
+
+
+def _doctor(root):
+    import adoption
+    import continuity
+    import diagnostics
+    import instructions
+    import lifecycle
+    import policy
+
+    def audit(path):
+        plan = instructions.analyze(instructions.snapshot(path), read_preferences(path / ".delivery-kit/preferences.json"))
+        return {key: len(plan[key]) for key in ("omitted", "review", "semanticReview")}
+
+    result = {"python": ".".join(map(str, sys.version_info[:3])), "initialized": initialized(root),
+              "optionalCommands": {tool: bool(shutil.which(tool)) for tool in ("git", "gh", "graphrag")},
+              "modules": {name: importlib.util.find_spec(name) is not None
+                          for name in (*COMMAND_MODULES.values(), "handoff")}}
+    for key, check in (("instructions", audit), ("operations", diagnostics.health), ("policy", policy.load),
+                       ("installation", lifecycle.health), ("continuity", continuity.health),
+                       ("profile", adoption.profile)):
+        try:
+            result[key] = check(root)
+        except (ValueError, OSError, TypeError, KeyError, sqlite3.Error) as exc:
+            result[key] = {"error": type(exc).__name__}
+    result["needsAttention"] = any(isinstance(v, dict) and "error" in v for v in result.values()) or bool(
+        result["instructions"].get("review") or result["installation"].get("drift")
+        or result["installation"].get("interrupted") or result["continuity"].get("pending")
+        or result["operations"].get("issues") or not result["initialized"])
+    return result
 
 
 def main(argv=None):
@@ -229,7 +302,11 @@ def main(argv=None):
             ("mcp", "serve project-scoped read-only tools over stdio"),
         ):
             parsers.add_parser(command, help=help_text)
-        parsers.choices["init"].add_argument("--empty", action="store_true", help="skip the worked example")
+        parsers.choices["doctor"].add_argument("--probe-mcp", action="store_true",
+                                              help="probe this runtime over isolated local stdio")
+        seed = parsers.choices["init"].add_mutually_exclusive_group()
+        seed.add_argument("--empty", action="store_true", help="start empty (default)")
+        seed.add_argument("--demo", action="store_true", help="seed the worked example in new state")
         for command in COMMAND_MODULES:
             parsers.add_parser(command, help=f"run {command}")
         register(parsers)
@@ -257,7 +334,11 @@ def main(argv=None):
         root = _root(options.root or ".")
         if args.command == "init":
             features = enabled_features(root)
-            example = not args.empty and {"planning", "kanban"} <= features
+            import adoption
+            if adoption.profile(root) is None:
+                profile = os.environ.get("TEAMSTAQ_SETUP_DISCOVERY")
+                adoption.apply(root, json.loads(profile) if profile else None)
+            example = args.demo and {"planning", "kanban"} <= features
             with locked_state(root) as state:
                 new = not initialized(root)
                 if new and example:
@@ -269,16 +350,11 @@ def main(argv=None):
                     print(f"Local context unavailable ({exc}). Read project Markdown directly.", file=sys.stderr)
             result = {"initialized": True, "exampleAdded": new and example}
         elif args.command == "doctor":
-            import instructions
-            plan = instructions.analyze(instructions.snapshot(root), read_preferences(root / ".delivery-kit/preferences.json"))
-            result = {
-                "instructions": {key: len(plan[key]) for key in ("omitted", "review")},
-                "python": ".".join(map(str, sys.version_info[:3])),
-                "initialized": initialized(root),
-                "optionalCommands": {tool: bool(shutil.which(tool)) for tool in ("git", "gh", "graphrag")},
-                "modules": {name: importlib.util.find_spec(name) is not None
-                            for name in (*COMMAND_MODULES.values(), "handoff")},
-            }
+            result = _doctor(root)
+            if args.probe_mcp:
+                result["stdio"] = _probe(root)
+                if result["stdio"]["status"] == "failed":
+                    result["needsAttention"] = True
         else:
             result = execute(root, args)
         print(json.dumps(result, ensure_ascii=True, indent=2))

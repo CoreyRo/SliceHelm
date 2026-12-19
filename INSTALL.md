@@ -6,7 +6,7 @@ For the one-paste flow, the Coordinator identifies the open project's root and r
 
 ## Establish the Coordinator chat
 
-Use one Codex chat in the project as the **⭐ Coordinator**. Send new work requests there so the Coordinator can capture scope, agree on acceptance evidence, and track delivery under your project's rules.
+Ask **“Install TeamStaq”** with the setup skill available in the target project. Check project records and host access before assigning a chat. Reuse the verified primary Coordinator. If a recorded chat is inaccessible, preserve its identity and report the gap. Only designate the current chat when no prior Coordinator exists. Send new work requests there so the Coordinator can capture scope, agree on acceptance evidence, and track delivery under your project's rules.
 
 At initialization and resume, follow the [project administration skill](.agents/skills/project-administration/SKILL.md) to ensure exactly one leading ⭐ on the primary Coordinator chat's title. Keep worker titles unchanged. If the supported title update is unavailable, follow the skill's manual alternative.
 
@@ -78,6 +78,8 @@ The setup command installs runtime files, templates, project instructions, and t
 
 After setup, run the preferences command from the target project's root. Replace `TARGET` with that project's path and substitute your choices for the defaults shown here.
 
+Initial setup records local discovery categories. Preview a fresh scan with `python -B .delivery-kit/runtime/kit.py adopt` from the target root. Check the scenario, signals and any truncation against the project. Repeat with `--apply` only to update approved categories in the local worktree profile. Discovery grants no authority to index, transmit, migrate or start work.
+
 ```sh
 python .delivery-kit/runtime/preferences.py --root "TARGET" --tracker markdown --github off --dashboard off --mcp on --graphrag defer --qa-merge off
 ```
@@ -108,11 +110,20 @@ For a full setup, after the authorized runtime update check the [context index h
 
 ```sh
 python -B "PROJECT_ROOT/.delivery-kit/runtime/kit.py" doctor --root "PROJECT_ROOT"
+# Only after an explicit fresh --setup --demo installation
 python -B "PROJECT_ROOT/.delivery-kit/runtime/kit.py" packet EXPORT-01 --root "PROJECT_ROOT"
 python -B "PROJECT_ROOT/.delivery-kit/runtime/kit.py" context get-index-health --root "PROJECT_ROOT"
 ```
 
-Verify that `doctor` reports `"initialized": true`. The packet shows the worked CSV export example on a fresh installation. Verify the context health and retrieve a known installed rule or skill; if context is missing or stale, follow the [runtime context commands](RUNTIME.md#operational-context) and read the governing Markdown directly until retrieval works. Repeat setup preserves the existing board. The [runtime guide](RUNTIME.md) covers local cards, worker activity and context retrieval.
+Verify that `doctor` reports `"initialized": true`. Fresh projects start without sample tasks. For a disposable example use `python install.py "TARGET" --setup --demo`. With context enabled verify its health and retrieve a known installed rule or skill. If context is missing or stale, follow the [runtime context commands](RUNTIME.md#operational-context) and read the governing Markdown directly until retrieval works. Repeat setup preserves the existing board. The [runtime guide](RUNTIME.md) covers local cards, worker activity and context retrieval.
+
+## Maintain an existing project
+
+Ask **“Optimize my project”** for a local diagnostic review. Run `doctor`, `optimize` and `metrics show` through `python -B .delivery-kit/runtime/kit.py`. Keep observed counts separate from estimates. Preview policy changes with `policy set --communications concise`, for example. Add `--apply` only for an approved change, then run `policy verify`.
+
+With knowledge and context enabled, for approved legacy sources review `migrate preview SOURCE` and require approval of its digest before `migrate apply SOURCE --approve SHA256`. Follow [project administration](.agents/skills/project-administration/SKILL.md#refresh-existing-chats) to verify the roster and deliver relevant changes at safe checkpoints. Defer inactive chats. Local records alone cannot verify delivery.
+
+Preview `repair`, `rollback` or `uninstall` as needed. Check the affected paths and backups. Repeat only the approved operation with `--apply`. Preserve owner changes and verify the result. See [lifecycle procedures](LIFECYCLE.md).
 
 ## Set up with the Codex plugin
 
@@ -123,7 +134,7 @@ codex plugin marketplace add CoreyRo/TeamStaq
 codex plugin add teamstaq@teamstaq-marketplace
 ```
 
-Open a new Codex session in the intended project and ask Codex to use the `delivery-kit-setup` skill to set up TeamStaq there. Use the same project-local setup command shown above, establish that chat as your Coordinator, and follow the grouped setup choices above. Each project keeps its own local state and MCP configuration. Reopen the session if Codex needs to load the new project configuration.
+Use the verified Coordinator in the intended project and ask Codex to use the `delivery-kit-setup` skill to set up TeamStaq there. Use the same project-local setup command shown above, and follow the grouped setup choices above. Each project keeps its own local state and MCP configuration. Reopen the session if Codex needs to load the new project configuration.
 
 ## Use the Markdown files manually
 
@@ -140,10 +151,13 @@ From the project root, use the installed CLI.
 ```sh
 python .delivery-kit/runtime/kit.py instructions audit
 python .delivery-kit/runtime/kit.py instructions explain
+python .delivery-kit/runtime/kit.py instructions reconcile
+# After review and approval
 python .delivery-kit/runtime/kit.py instructions reconcile --apply
 python .delivery-kit/runtime/kit.py instructions verify --snapshot SAVED_ID
 python .delivery-kit/runtime/kit.py instructions restore --snapshot SAVED_ID
 python .delivery-kit/runtime/kit.py instructions restore --snapshot SAVED_ID --apply
+# Only for approved indexing with context enabled
 python .delivery-kit/runtime/kit.py context sync
 ```
 
