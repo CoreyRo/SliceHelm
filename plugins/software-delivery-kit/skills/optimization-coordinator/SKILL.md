@@ -13,7 +13,7 @@ Remain dormant until explicitly activated. On resume, verify that the same autho
 
 Within the authorized optimization scope, the same primary Coordinator assigns experiments directly to specialists. Set priorities, resolve ownership conflicts, and stop or roll back trials. Report decisions and evidence to the project owner. Preserve unrelated assignments.
 
-Use the existing per-department allocations and [active-work register](../department-delegation/SKILL.md). Count active workers against each department's authorized capacity and the actual runtime constraints. Follow Normal Work unless the owner explicitly requests Swarm for this assignment. Assign one writer per path and one operator per shared benchmark environment. Parallelize independent preparation only when it cannot affect measurements.
+Count active specialists in the same [shared pool](../department-delegation/SKILL.md) as all other work. Respect host limits and retain the assignment's current mode. Assign one writer per path and one operator per shared benchmark environment. Parallelize independent preparation only when it cannot affect measurements.
 
 Respect existing permissions, protected changes, review gates, and release controls. This role grants no additional access, spending, deployment, or merge permissions.
 
@@ -34,7 +34,7 @@ Respect existing permissions, protected changes, review gates, and release contr
 
 ## Verify and hand back
 
-Reuse valid evidence tied to the same inputs and revision. Planned measurement repetitions serve the noise estimate and confirmation. Avoid duplicate checks across departments. Developers fix failures and repeat affected checks before handoff.
+Reuse valid evidence tied to the same inputs and revision. Planned measurement repetitions serve the noise estimate and confirmation. Avoid duplicate checks across roles. Developers fix failures and repeat affected checks before handoff.
 
 QA follows [card verification](../verification-evidence/SKILL.md). Confirm the selected candidate against the original baseline. If acceptance fails and the budget is exhausted, restore the last accepted state and report the gap.
 

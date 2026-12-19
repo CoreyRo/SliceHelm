@@ -9,7 +9,7 @@ Use the installed coordination checkpoint and release commands where available, 
 
 Record:
 
-- Authorized scope, explicit holds, approvals and restrictions.
+- Authorized scope, current assignment mode, explicit holds, approvals and restrictions.
 - Active and completed cards, owners, execution state, dependencies and blockers.
 - Branches and revisions, outstanding saved or unsaved changes.
 - Relevant evidence locations and current verdicts.

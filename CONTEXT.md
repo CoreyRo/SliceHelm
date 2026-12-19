@@ -11,7 +11,7 @@ python -B .delivery-kit/runtime/kit.py context get-index-health
 python -B .delivery-kit/runtime/kit.py context get-context --role qa --operation ready_for_review --task "Check the filtered CSV download" --budget 1800
 ```
 
-On a full setup, initialization indexes the root instructions, any managed companion, known installed skills and the closure reference. After upgrading, run `context sync` first. Expect `ready` and passages from department delegation and verification evidence in the QA example. Follow a returned path and line range to confirm the source. If local state includes an actual slice, add `--scope EXPORT-01` using its parent ID. Omit scope for projects without that card. The runtime's sample cards never establish authorization.
+On a full setup, initialization indexes the root instructions, any managed companion, known installed skills and the closure reference. After upgrading, run `context sync` first. Expect `ready` and passages from direct delegation and verification evidence in the QA example. Follow a returned path and line range to confirm the source. If local state includes an actual slice, add `--scope EXPORT-01` using its parent ID. Omit scope for projects without that card. The runtime's sample cards never establish authorization.
 
 ## What gets loaded
 
@@ -90,7 +90,7 @@ After a full `get_context` response, the same worker can supply `kernelReceipt` 
 
 ### Current instruction delivery
 
-Run `python -B scripts/benchmark_login.py` with `tiktoken` and the `o200k_base` vocabulary. Across six stages, fresh workers received 7,342 passage tokens. Returning workers received 5,641. With three verified stage decisions they received 3,906, a 46.8% reduction from fresh workers. The script also reports 9,461 tokens for carrying prior procedures forward manually. That column models a specific handoff habit. It does not represent an average chat user.
+Run `python -B scripts/benchmark_login.py` with `tiktoken` and the `o200k_base` vocabulary. Across six stages, fresh workers received 7,370 passage tokens. Returning workers received 5,663. With three verified stage decisions they received 3,912, a 46.9% reduction from fresh workers. The script also reports 9,497 tokens for carrying prior procedures forward manually. That column models a specific handoff habit. It does not represent an average chat user.
 
 For [retrieval results](BENCHMARKS.md#measured-context-retrieval), add `--tokens` to the context benchmark. The two fixtures measure different work and their savings overlap.
 

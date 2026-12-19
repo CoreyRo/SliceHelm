@@ -18,7 +18,7 @@ Record the goal and boundaries in the [product brief](Templates/Product-Brief.md
 | Reviewer | Reviews evidence and changes under the project's review rules |
 | Acceptance owner | Exercises the integrated user workflow and records the result |
 
-Required for this workflow are written scope, observable acceptance, accountable ownership, a coherent milestone and slice, focused card checks, and integrated acceptance before marking delivery complete. A dedicated tracker, dashboard, parallel workers, and automation are optional. A Markdown list can serve as the tracker. Track only work the project owner explicitly requests. Record unsolicited discoveries in the current handoff as observations pending an owner decision. Follow [slice planning](.agents/skills/slice-planning/SKILL.md) and [department routing](.agents/skills/department-delegation/SKILL.md).
+Required for this workflow are written scope, observable acceptance, accountable ownership, a coherent milestone and slice, focused card checks, and integrated acceptance before marking delivery complete. A dedicated tracker, dashboard, parallel workers, and automation are optional. A Markdown list can serve as the tracker. Track only work the project owner explicitly requests. Record unsolicited discoveries in the current handoff as observations pending an owner decision. Follow [slice planning](.agents/skills/slice-planning/SKILL.md) and [specialist delegation](.agents/skills/department-delegation/SKILL.md).
 
 ## Establish the baseline
 

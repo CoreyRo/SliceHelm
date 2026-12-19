@@ -1,6 +1,6 @@
 # Resume work from project records
 
-Keep one primary ⭐ Coordinator chat for the project. With orchestration enabled, the Coordinator assigns work directly to specialist subagents as needed. Departments group related skills and track [capacity](CAPACITY.md). There is no department chat to create or register.
+Keep one primary ⭐ Coordinator chat for the project. With orchestration enabled, the Coordinator assigns work directly to specialist subagents as needed. All roles draw from [one shared pool](CAPACITY.md). On resume, retain explicit Swarm authorization for the same assignment. Start new assignments in Normal Work.
 
 ## Start or resume an assignment
 
@@ -10,4 +10,4 @@ Keep one primary ⭐ Coordinator chat for the project. With orchestration enable
 4. Reuse a specialist for a related follow-up only when the worktree, role, scope and retained context still match. Supply changes at a safe checkpoint. For a new worker or lost context, rebuild the brief from current records. Keep independent QA and review separate from implementation.
 5. Record verified progress, evidence references, blockers and remaining work. Confirm the worker has stopped or released ownership before reassigning files. Preserve required acceptance, review and release gates.
 
-Follow [department delegation](.agents/skills/department-delegation/SKILL.md) for enabled PM, developer and QA handoffs. With orchestration disabled, keep work in the primary chat and leave disabled responsibilities to the owner.
+Follow [specialist delegation](.agents/skills/department-delegation/SKILL.md) for enabled PM, developer and QA handoffs. With orchestration disabled, keep work in the primary chat and leave disabled responsibilities to the owner.

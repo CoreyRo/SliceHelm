@@ -81,7 +81,7 @@ class PolicyTests(unittest.TestCase):
 
     def test_invalid_policy_cannot_expand_authority(self):
         self.path.parent.mkdir()
-        for raw in ('{"qa_merge":"on"}', '{"normal_workers":5}', '{"swarm_workers":8}',
+        for raw in ('{"qa_merge":"on"}', '{"normal_workers":11}', '{"swarm_workers":31}',
                     '{"normal_workers":true}', '{"normal_workers":1,"normal_workers":2}',
                     '{"regression":"skip"}', '{"evidence":"none"}', '[]', ''):
             self.path.write_text(raw)
@@ -155,7 +155,35 @@ class PolicyTests(unittest.TestCase):
         self.cli("card", "status", "S", "done", error="--owner-evidence")
         self.cli("card", "status", "S", "done", "--owner-evidence", "Owner reviewed export")
 
-    def test_worker_claims_count_per_department(self):
+    def test_shared_pool_boundaries_across_cards_and_roles(self):
+        self.cli("init")
+        for card in ("A", "B"):
+            self.cli("card", "add", card, "--title", "Export", "--acceptance", "CSV", "--milestone", "M")
+
+        def claim(index, *flags, error=None):
+            worker = f"worker{index}"
+            role = ("--department", "Apps" if index % 2 else "Services") if index % 3 else ()
+            return self.cli("worker", "claim", worker, "--card", "A" if index % 2 else "B",
+                            "--file", worker, "--summary", "work", *role, *flags, error=error)
+
+        for i in range(10):
+            claim(i)
+        claim(10, error="limit reached")
+        claim(12, error="limit reached")
+        swarm = ("--staffing", "swarm", "--swarm-authorized")
+        for i in range(10, 30):
+            self.assertEqual(claim(i, *swarm)["staffing"], "swarm")
+        for card in ("A", "B"):
+            self.assertEqual(len(self.cli("handoff", card)["workers"]), 15)
+        claim(30, *swarm, error="limit reached")
+        claim(31, *swarm, error="limit reached")
+        for worker in ("worker0", "worker12"):
+            self.cli("worker", "update", worker, "--summary", "progress")
+        self.cli("worker", "stop", "worker0", "--summary", "done")
+        claim(30, error="limit reached")
+        claim(30, *swarm)
+
+    def test_lower_shared_limits_and_optional_roles(self):
         self.command(policy, "set", "--normal-workers", "1", "--swarm-workers", "2", "--apply")
         settings = dict(mode="orchestrator", tracker="markdown", github="off", dashboard="off",
                         mcp="on", graphrag="defer", qa_merge="off")
@@ -167,11 +195,13 @@ class PolicyTests(unittest.TestCase):
             self.cli("worker", "claim", worker, "--task", "T", "--file", worker,
                      "--summary", "fix", *extra, error=error)
 
-        claim("one", error="--department")
-        claim("one", "--department", "Apps")
+        claim("one")
         claim("two", "--department", "apps", error="limit reached")
-        claim("three", "--department", "Services")
-        swarm = ("--department", "Apps", "--staffing", "swarm")
+        claim("three", "--department", "Services", error="limit reached")
+        claim("three", "--department", "qa", error="qa is disabled")
+        swarm = ("--staffing", "swarm")
         claim("two", *swarm, error="explicit owner")
         claim("two", *swarm, "--swarm-authorized")
         claim("four", *swarm, "--swarm-authorized", error="limit reached")
+        self.cli("worker", "update", "one", "--summary", "working")
+        self.cli("worker", "update", "two", "--summary", "working")

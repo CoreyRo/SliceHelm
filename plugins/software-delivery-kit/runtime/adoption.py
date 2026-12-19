@@ -178,7 +178,7 @@ def run(root, argv):
     state = read_state(root)
     actions = ["Review instructions and owner constraints before dispatch"]
     if "orchestration" in features:
-        actions.append("Confirm the existing Coordinator and map accessible roles with refresh plan")
+        actions.append("Confirm one Coordinator and assign temporary subagents only as needed")
     if "kanban" in features:
         actions.append("Verify the authoritative tracker and existing scope before creating cards")
     if {"knowledge", "context"} <= features:

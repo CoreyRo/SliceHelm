@@ -67,7 +67,7 @@ def findings(state, scope, rows):
         if qa and qa["result"] == "pass" and not qa.get("superseded") and row["state"] == "review":
             reasons.append("Verified work awaits tracker closure")
         if qa and qa["result"] == "fail":
-            reasons.append("Route failed verification to the responsible department")
+            reasons.append("Return failed verification to the assigned worker")
         deps = row["dependencies"]
         if any(dep not in issues for dep in deps):
             reasons.append("Missing dependency")

@@ -33,7 +33,7 @@ def mode_procedures(features):
     ]
     if "orchestration" in features:
         routing.append("One Coordinator assigns ready work directly to on-demand specialists. Keep ownership exclusive, check dependencies and collect evidence. No worker delegation. "
-                       "Start in Normal Work (four workers per department). Swarm requires explicit activation (seven).")
+                       "One total limit excluding the Coordinator. Normal Work allows 10 subagents. Explicit Swarm allows 30 throughout the assignment.")
     checks = [
         "Developers smoke-test changed behavior and affected dependencies." if "smoke" in features else "",
         "Record revision, inputs, criteria, commands, outcomes and gaps. Reuse valid evidence.",

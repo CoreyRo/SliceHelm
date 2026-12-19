@@ -7,7 +7,7 @@ description: Plan focused smoke checks, uncovered acceptance testing and integra
 
 Apply only enabled verification stages. Return evidence and gaps to the owner for disabled stages. Do not treat skipped checks as passes. Follow [direct routing](../department-delegation/SKILL.md). Keep these gates distinct.
 
-- Department smoke loop: check changed behavior and dependencies, fix failures and verify affected checks until passing or blocked. Send QA the passing evidence, changed paths and gaps.
+- Developer smoke loop: check changed behavior and dependencies, fix failures and verify affected checks until passing or blocked. Send QA the passing evidence, changed paths and gaps.
 - QA card acceptance: quickly exercise only uncovered user paths and failure cases. Never repeat verified smoke. Return defects to the owner.
 - After slice completion: integrate and run remaining full regression. Only here does QA loop on fixes and affected dependents. Stop on pass or record blocker, owner, next action and exit criteria.
 - Verify builds at milestone completion unless explicitly requested earlier. Match artifact, inputs, toolchain and configuration. Honor clean-build gates. Build success proves no tests.

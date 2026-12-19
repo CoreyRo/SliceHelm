@@ -12,13 +12,13 @@ import workflow
 # Changes to the source or its chunking need a fresh review of the corresponding brief.
 PINS = {
     "department-delegation": (
-        "ec369e9195e0918a0011ee6f8ecfccb6967420a59972601e81440d15689f5ccf",
-        "b4fbabd0bb60ad83b4e93d7cd54fe90cd3e0d956b89c76c1c97c7f538b7afc5a",
-        "3ab3e37005d087a59d8aecf96beaa46835bc33f00177ae90c8bc2bcf5ef77d5f", 6, 22),
+        "54ed3793705142f17fc404dcd89956ec210cf7156f0331a644e4bbeab5c207b9",
+        "e1e6fb29130f19e155a1d08dc72ea50f57105663514022b901eca088a7cc7779",
+        "802b6bf19df78386ef6dda79df44813255476ae38b86ac24bbf05a3668a7e755", 6, 22),
     "verification-evidence": (
-        "012d0ee944423ef89d8c1439eb1ef332f3db8e4b2c1eaea1ebcbd834e4ec11ad",
-        "94240f8cc3e7d50a55d3d0d2d7e2bfbb3d17b2ff587fd2991fc07213d78191a4",
-        "0cb9b5463e05c417214f767e792bc0c08f6ac23ef57a09adc214f80ba176fe4f", 6, 18),
+        "14b680c14c56ab33d659aa2c8a90608ec79e7346d841d452b626870b7d8151d0",
+        "26cae06719a459f882ab73c817901bc245ccfefc6c0ae440ff42aa50672aa273",
+        "578370b356663d5df63d74e8c54300804d1548c0c0ee02543cfc015302e287b5", 6, 18),
     "board-reconciliation": (
         "0d88226a13b675d8eebf1e667417dfef779fb947f6c01050e7127b831c333444",
         "0b32eacb6cd8ea3aca8f0038ee7d924cd96558921501cdec95c7b37cfc5300fd",

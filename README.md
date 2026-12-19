@@ -4,7 +4,7 @@
 
 Run large software projects and games from one Codex chat. TeamStaq turns a product goal into milestones and Kanban cards, coordinates parallel coding agents, tracks QA evidence and prepares pull requests and release notes. You decide when to ship.
 
-One ⭐ Coordinator brings in specialists on demand. Departments group work by expertise and set [staffing limits](CAPACITY.md). You only need the Coordinator chat.
+One ⭐ Coordinator brings in specialists on demand. All temporary subagents share [one worker pool](CAPACITY.md) with up to 10 workers in Normal Work or 30 in explicitly requested Swarm. The Coordinator is excluded. You only need the Coordinator chat.
 
 **[Get started](#start-with-codex) · [Compare modes](#choose-how-much-of-the-workflow-to-hand-over) · [App example](codex-software-development.md) · [Unity game example](codex-game-development.md)**
 
@@ -14,8 +14,8 @@ Same app or game, same coding budget. A casual user asks Astra to handle plannin
 
 | Estimated project totals | Casual user in plain Astra | Optimized TeamStaq | Tokens saved |
 | --- | ---: | ---: | ---: |
-| Mature app · 100 tasks | 5,200,000 | 3,610,600 | **1,589,400 (30.6%)** |
-| Large game · 250 tasks | 19,200,000 | 11,726,500 | **7,473,500 (38.9%)** |
+| Mature app · 100 tasks | 5,200,000 | 3,611,200 | **1,588,800 (30.6%)** |
+| Large game · 250 tasks | 19,200,000 | 11,728,000 | **7,472,000 (38.9%)** |
 
 <sub>Illustrative estimates. Savings depend on avoided rework and repeated context. TeamStaq can cost more on small tasks. [See the budgets, estimated reprompts and assumptions](BENCHMARKS.md#project-cost-assumptions).</sub>
 
@@ -23,7 +23,7 @@ Same app or game, same coding budget. A casual user asks Astra to handle plannin
 
 | What we measured | Baseline | Optimized | Fewer tokens |
 | --- | ---: | ---: | ---: |
-| Six workflow stages · fresh agents vs. returning agents with verified handoffs | 7,342 | 3,906 | **46.8%** |
+| Six workflow stages · fresh agents vs. returning agents with verified handoffs | 7,370 | 3,912 | **46.9%** |
 | Four knowledge lookups · routed files vs. SQLite search | 551 | 277 | **49.7%** |
 
 SQLite retrieval found **7/7 required rules** and **11/11 expected document matches**, with three extra matches and no stale passages. These synthetic benchmarks measure instruction text and retrieval quality. They don’t measure coding accuracy or total costs against Astra.
