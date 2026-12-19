@@ -26,4 +26,4 @@ Replace bracketed placeholders and remove this instruction after adapting the fi
 | Full regression after slice completion | [replace with project procedure] |
 | Milestone build or explicit earlier request | [replace with project procedure] |
 
-Use the installed SliceHelm rules and any project overrides. Delegate procedures to the relevant skills. Keep changing assignments, approvals and checkpoint evidence in the tracker and local state. Use pause-resume to reconcile interrupted work before acting.
+Use the installed TeamStaq rules and any project overrides. Delegate procedures to the relevant skills. Keep changing assignments, approvals and checkpoint evidence in the tracker and local state. Use pause-resume to reconcile interrupted work before acting.

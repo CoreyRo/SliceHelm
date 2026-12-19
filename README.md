@@ -37,15 +37,13 @@ Describe what you want to ship. TeamStaq turns that goal into a plan and keeps e
 
 ## Start with Codex
 
-> TeamStaq was previously called SliceHelm. The board filename and update commands still use the original name.
-
 Open a chat for your intended project in Codex and paste this request. Keep that chat as your **⭐ Coordinator** and send new work requests there so project decisions and delivery evidence stay together.
 
 ```text
 Act as my ⭐ Coordinator in this chat. Read INSTALL.md at https://github.com/CoreyRo/TeamStaq and ask for all six setup choices in one prompt. Then set up this project with my choices, preserve existing files, and verify setup.
 ```
 
-Codex needs access to the public source and permission to write in the project. The Coordinator asks once before setup about your tracker, GitHub, QA merge consent, dashboard, MCP and graph search. The defaults use project-local Markdown cards in `SLICEHELM-CARDS.md` and local MCP, with GitHub and the dashboard off and graph search deferred. The local workflow uses Python 3.10 or newer and needs no GitHub or Linear account. The [installation guide](INSTALL.md) covers direct Python use and manual Markdown setup.
+Codex needs access to the public source and permission to write in the project. The Coordinator asks once before setup about your tracker, GitHub, QA merge consent, dashboard, MCP and graph search. The defaults use project-local Markdown cards in `TEAMSTAQ-CARDS.md` and local MCP, with GitHub and the dashboard off and graph search deferred. The local workflow uses Python 3.10 or newer and needs no GitHub or Linear account. The [installation guide](INSTALL.md) covers direct Python use and manual Markdown setup.
 
 Start with a vertical slice: one outcome a person can exercise through the normal interface. For **Export filtered orders as CSV** (**EXPORT-01**), apply a status filter, select Export CSV, and verify the download contains the matching rows. Record the requested behavior, who owns it, and the observed result. Empty exports and special characters can be added as scenarios when they are in scope. A visible first slice gives the team feedback while changes are still small. Before assigning parallel work, confirm the host has available capacity and each worker has a ready task with its own write scope. One focused check per card keeps coordination light, while integrated checks catch failures that appear when the full workflow comes together.
 
@@ -168,12 +166,12 @@ The manual estimate assumes a person includes every standing rule and the releva
 
 ## Update TeamStaq
 
-In your **⭐ Coordinator** chat, say **“Update SliceHelm.”** The Coordinator should fetch the official repository and plugin updates even when the installed version appears current, preserve local edits, and verify the refreshed setup. See [the update procedure](INSTALL.md#update-slicehelm).
+In your **⭐ Coordinator** chat, say **“Update TeamStaq.”** The Coordinator should fetch the official repository and plugin updates even when the installed version appears current, preserve local edits, and verify the refreshed setup. See [the update procedure](INSTALL.md#update-teamstaq).
 
-If the project does not yet have the `slicehelm-update` skill, bootstrap it in the Coordinator chat with this request:
+If the project does not yet have the `teamstaq-update` skill, bootstrap it in the Coordinator chat with this request:
 
 ```text
-Fetch and read https://github.com/CoreyRo/TeamStaq/blob/main/.agents/skills/slicehelm-update/SKILL.md, then follow it to update SliceHelm in this project. Preserve local edits and verify the result.
+Fetch and read https://github.com/CoreyRo/TeamStaq/blob/main/.agents/skills/teamstaq-update/SKILL.md, then follow it to update TeamStaq in this project. Preserve local edits and verify the result.
 ```
 
 TeamStaq Normal Work defaults to up to four concurrent subagents when delegation is authorized. Configure Codex for seven or more if you plan to use Swarm. An explicit Swarm uses all seven slots when seven independent tasks are ready and capacity permits. If the limit is unset, Codex chooses its own default. [Worker capacity](CAPACITY.md) · [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
@@ -210,7 +208,7 @@ Open a skill directly as Markdown or select it in Codex from the project where i
 | [project-knowledge](.agents/skills/project-knowledge/SKILL.md) | Find and verify relevant project knowledge |
 | [verification-evidence](.agents/skills/verification-evidence/SKILL.md) | Connect acceptance to reproducible checks |
 | [markdown-kanban](.agents/skills/markdown-kanban/SKILL.md) | Manage local delivery cards |
-| `slicehelm-update` (see the [update procedure](INSTALL.md#update-slicehelm)) | Fetch and safely apply official TeamStaq updates |
+| `teamstaq-update` (see the [update procedure](INSTALL.md#update-teamstaq)) | Fetch and safely apply official TeamStaq updates |
 | [context-efficiency](.agents/skills/context-efficiency/SKILL.md) | Retrieve the smallest useful context, minimize repeated worker context and coordinate efficiently while preserving correctness and safety. |
 | [slice-planning](.agents/skills/slice-planning/SKILL.md) | Plan coherent milestones, vertical software slices, acceptance criteria, dependencies and sequenced implementation cards. |
 | [feedback-intake](.agents/skills/feedback-intake/SKILL.md) | Capture ongoing owner feedback, references, corrections and retractions without confusing collection with authorization to implement. |

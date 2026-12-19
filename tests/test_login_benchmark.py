@@ -19,7 +19,7 @@ class LoginBenchmarkTests(unittest.TestCase):
             rows = login.benchmark(str.encode)
         self.assertEqual(len(rows), 6)
         for row in rows:
-            self.assertLessEqual(row["slicehelm"], row["manual"], row["stage"])
+            self.assertLessEqual(row["teamstaq"], row["manual"], row["stage"])
         for stage in ("task_completed", "ready_for_review"):
             for rule in ("PM never tests", "Pass|Fail <evidence link>", "Never repeat verified smoke",
                          "After slice completion", "Verify builds at milestone completion"):

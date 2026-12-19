@@ -1,4 +1,4 @@
-# SliceHelm test evidence
+# TeamStaq test evidence
 
 Run your test command and save its complete report inside the target Git checkout. Capture relevant source, test data, tool versions, configuration and environment settings for the run. Use narrow project-relative input paths and keep the report and other outputs outside those input paths. Include untracked and dirty files that affect the test. Avoid secrets in settings, reports and artifacts.
 
@@ -8,7 +8,7 @@ python -B plugins/software-delivery-kit/runtime/kit.py evidence verify EVIDENCE_
 python -B plugins/software-delivery-kit/runtime/kit.py evidence reuse EVIDENCE_ID --input src --input tests --input package-lock.json --setting node=20.20.2 --setting suite=orders
 ```
 
-These examples run from the SliceHelm checkout. For an installed plugin, use the absolute path to its `runtime/kit.py` and add `--root` with the absolute path to the target Git checkout. The card must exist in local kit state. Use `--format junit` for JUnit XML. Repeat `--artifact` to record binary or other output hashes and `--setting` for each applicable tool or test setting. Directories include all regular files under the selected paths. Absolute paths, traversal, redirected paths, Git metadata and kit state are rejected.
+These examples run from the TeamStaq checkout. For an installed plugin, use the absolute path to its `runtime/kit.py` and add `--root` with the absolute path to the target Git checkout. The card must exist in local kit state. Use `--format junit` for JUnit XML. Repeat `--artifact` to record binary or other output hashes and `--setting` for each applicable tool or test setting. Directories include all regular files under the selected paths. Absolute paths, traversal, redirected paths, Git metadata and kit state are rejected.
 
 Each command prints the evidence ID, card, kind, recorded Git revision, whether current HEAD matches, and test counts. The state entry retains the parent card when available, timestamp, report and artifact SHA-256 digests, a verifier fingerprint, input digests and explicit settings. Verification reparses the report and checks current content against the recorded digests. All kinds can survive unrelated commits. The environment digest covers OS, release, architecture and Python version. Include project toolchain, configuration, scenario and fixture versions in settings and inputs. Changed, added or removed relevant input files, changed settings, incompatible verifier changes and changed evidence outputs invalidate reuse. Supply the full current input selection and settings again when checking reuse.
 

@@ -164,8 +164,8 @@ def render(state, now=None):
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        f'<meta http-equiv="refresh" content="{REFRESH_SECONDS}"><title>SliceHelm Dashboard</title>'
-        f'<style>{STYLE}</style></head><body><main><h1>SliceHelm Dashboard</h1>'
+        f'<meta http-equiv="refresh" content="{REFRESH_SECONDS}"><title>TeamStaq Dashboard</title>'
+        f'<style>{STYLE}</style></head><body><main><h1>TeamStaq Dashboard</h1>'
         f'<div class="summary">{summary}</div><h2>Task board</h2><div class="board">{board}</div>'
         f'<section class="panel"><h2>Workers</h2>{worker_list}</section>'
         f'<section class="panel"><h2>Verification evidence</h2>{evidence_list}</section>'

@@ -57,7 +57,7 @@ class DashboardTests(unittest.TestCase):
             datetime(2025, 1, 3, tzinfo=timezone.utc),
         )
         for token in (
-            "SliceHelm Dashboard", "Review (1)", "DEP-2 (missing)", "DEP-3 (blocked)", "Stale", "Freshness unknown",
+            "TeamStaq Dashboard", "Review (1)", "DEP-2 (missing)", "DEP-3 (blocked)", "Stale", "Freshness unknown",
             "&lt;script&gt;CSV&lt;/script&gt;", "worker-a", "started", "Parent PLAN", "Verification evidence", "3 passed", "abc123",
             'href="https://example.org/dep"', 'http-equiv="refresh"',
         ):

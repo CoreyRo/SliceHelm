@@ -55,7 +55,7 @@ class KitTests(unittest.TestCase):
         self.assertEqual(bound.stderr, "")
         results = {row["id"]: row["result"] for row in map(json.loads, bound.stdout.splitlines())}
         self.assertEqual(results[1]["protocolVersion"], "2025-06-18")
-        self.assertEqual(results[1]["serverInfo"]["name"], "slicehelm")
+        self.assertEqual(results[1]["serverInfo"]["name"], "teamstaq")
         self.assertEqual({tool["name"] for tool in results[2]["tools"]}, {
             "search", "packet", "status", "get_context", "get_rules", "get_skill", "search_knowledge",
             "get_dependencies", "get_changes_since", "get_evidence", "get_index_health",

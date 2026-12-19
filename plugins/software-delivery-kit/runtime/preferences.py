@@ -16,7 +16,7 @@ CHOICES = {
     "graphrag": ("local", "existing", "defer"),
     "qa_merge": ("off", "on"),
 }
-CARDS = """# SliceHelm cards
+CARDS = """# TeamStaq cards
 
 Copy this template for each approved slice. Replace the bracketed fields and use
 stable, unique card IDs. Use one of these statuses: backlog, ready, in_progress,
@@ -105,7 +105,7 @@ def read_preferences(path):
 def write_atomic(path, content, *, replace=False):
     temporary = None
     try:
-        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".slicehelm-", delete=False) as stream:
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".teamstaq-", delete=False) as stream:
             temporary = Path(stream.name)
             stream.write(content.encode("utf-8"))
             stream.flush()
@@ -139,7 +139,7 @@ def save_preferences(root, path, selections, reconfigure):
         if current is not None and current != selections and not reconfigure:
             raise ValueError("Preferences already exist. Supply --reconfigure to change them.")
         if selections["tracker"] == "markdown":
-            cards = root / "SLICEHELM-CARDS.md"
+            cards = root / "TEAMSTAQ-CARDS.md"
             if not checked_path(cards, optional=True):
                 try:
                     write_atomic(cards, CARDS)
@@ -154,7 +154,7 @@ def save_preferences(root, path, selections, reconfigure):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--root", type=Path, required=True, help="Existing project after SliceHelm setup")
+    parser.add_argument("--root", type=Path, required=True, help="Existing project after TeamStaq setup")
     operation = parser.add_mutually_exclusive_group()
     operation.add_argument("--show", action="store_true", help="Read saved preferences without changing files")
     operation.add_argument("--reconfigure", action="store_true", help="Replace saved selections explicitly")
@@ -178,7 +178,7 @@ def main(argv=None):
         else:
             result = save_preferences(root, path, selections, args.reconfigure)
     except (OSError, ValueError) as exc:
-        parser.exit(1, f"SliceHelm preferences: {exc}\n")
+        parser.exit(1, f"TeamStaq preferences: {exc}\n")
     print(json.dumps(result, indent=2))
     return 0
 

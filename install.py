@@ -15,7 +15,7 @@ import stat
 import sys
 
 
-NEW_SKILLS = ("markdown-kanban", "optimization-coordinator", "slicehelm-update")
+NEW_SKILLS = ("markdown-kanban", "optimization-coordinator", "teamstaq-update")
 WORKFLOW_SKILLS = (
     "context-efficiency", "slice-planning", "feedback-intake", "board-reconciliation",
     "pause-resume", "dev-shutdown", "rule-audit",
@@ -33,7 +33,7 @@ SKILLS = (
     "project-administration",
     "project-knowledge",
     "slice-operations",
-    "slicehelm-update",
+    "teamstaq-update",
     "swarm",
     "verification-evidence",
 )
@@ -133,11 +133,11 @@ Start the Coordinator chat title with the star symbol ({star}), followed by
 " Coordinator". Codex should continue with the handoff below in the same chat
 right after setup. If you ran setup from a shell, paste the handoff into that chat.
 
-Act as the SliceHelm Coordinator for this project. Use the confirmed setup
+Act as the TeamStaq Coordinator for this project. Use the confirmed setup
 preferences. If they're missing, ask for them together and include this question.
 Would you like to set up Microsoft GraphRAG now?
 {preferences}
-If I choose local or existing GraphRAG, review the SliceHelm GraphRAG guide and
+If I choose local or existing GraphRAG, review the TeamStaq GraphRAG guide and
 Microsoft GraphRAG docs with me, including a local provider option. Confirm the
 approved corpus, provider, data handling and potential costs before running setup.
 Skip disabled integrations. Project data sharing and spending each require my explicit approval.
@@ -146,7 +146,7 @@ Record GraphRAG as deferred in the project checkpoint if I decline, later
 confirmation is pending, or verification is incomplete. Record it as verified
 only after an approved index and sample query both succeed. Include the evidence.
 
-Follow the installed AGENTS.md and any SliceHelm companion within project overrides.
+Follow the installed AGENTS.md and any TeamStaq companion within project overrides.
 Load context-efficiency for targeted handoffs, slice-planning for new work and
 pause-resume for interrupted work. Keep mutable context in approved local state.
 Honor holds. PM never tests. Reuse verified coverage and preserve mandatory gates.
@@ -155,8 +155,8 @@ Leave optimization dormant until explicitly activated by the owner.
 Check local context with the installed kit.py context get-index-health command.
 If the index is unavailable, follow the authoritative Markdown directly.
 
-SliceHelm GraphRAG guide:
-https://github.com/CoreyRo/SliceHelm/blob/main/04-GraphRAG-and-MCP.md
+TeamStaq GraphRAG guide:
+https://github.com/CoreyRo/TeamStaq/blob/main/04-GraphRAG-and-MCP.md
 """
 PREFERENCES_HANDOFF = """
 Choose a tracker (markdown or linear), GitHub (on or off), dashboard (on or off),
@@ -173,7 +173,7 @@ with MCP off. Saving preferences controls subsequent use of integrations.
 python .delivery-kit/runtime/preferences.py --root TARGET --tracker markdown --github off --dashboard off --mcp {mcp} --graphrag defer{merge_option}
 
 The command records the choices locally in .delivery-kit/preferences.json and
-creates SLICEHELM-CARDS.md for the Markdown tracker. To resume, read saved choices with
+creates TEAMSTAQ-CARDS.md for the Markdown tracker. To resume, read saved choices with
 `python .delivery-kit/runtime/preferences.py --root TARGET --show`. On request,
 rerun the setup preferences command with --reconfigure and the revised choices.
 """
@@ -211,7 +211,7 @@ def _validate_close_reference(payload):
 
 
 def _archive_files(archive, commit):
-    prefix = f"SliceHelm-{commit}/"
+    prefix = f"TeamStaq-{commit}/"
     names = archive.namelist()
     if len(names) != len(set(names)):
         raise InstallError("Duplicate entry in the published archive.")
@@ -221,11 +221,11 @@ def _archive_files(archive, commit):
             raise InstallError("Unexpected path in the published archive.")
 
     roots = [
-        Path(path) for path in ("plugins/slicehelm", "plugins/software-delivery-kit")
+        Path(path) for path in ("plugins/teamstaq", "plugins/software-delivery-kit")
         if prefix + path + "/.codex-plugin/plugin.json" in names
     ]
     if len(roots) != 1:
-        raise InstallError("Expected one SliceHelm plugin in the archive.")
+        raise InstallError("Expected one TeamStaq plugin in the archive.")
     sources = _source_files(roots[0])
     # Older pinned releases omit both copies of each new skill.
     for skill_name in NEW_SKILLS:
@@ -277,14 +277,14 @@ def _runtime_args(runtime, target, command):
 
 def _marketplace(existing):
     listing = json.loads(existing.decode("utf-8")) if existing else {
-        "name": "slicehelm-marketplace",
-        "interface": {"displayName": "SliceHelm"},
+        "name": "teamstaq-marketplace",
+        "interface": {"displayName": "TeamStaq"},
         "plugins": [],
     }
     if not isinstance(listing, dict) or not isinstance(listing.get("plugins"), list):
         raise InstallError("Project marketplace must contain a plugins list.")
     entry = {
-        "name": "slicehelm",
+        "name": "teamstaq",
         "source": {"source": "local", "path": "./.delivery-kit/plugin"},
         "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
         "category": "Productivity",
@@ -292,10 +292,10 @@ def _marketplace(existing):
     for plugin in listing["plugins"]:
         if not isinstance(plugin, dict):
             raise InstallError("Invalid plugin in project marketplace.")
-        if plugin.get("name") == "slicehelm":
+        if plugin.get("name") == "teamstaq":
             if plugin == entry:
                 return existing
-            raise InstallError("A different SliceHelm marketplace entry exists.")
+            raise InstallError("A different TeamStaq marketplace entry exists.")
     listing["plugins"].append(entry)
     return (json.dumps(listing, indent=2, ensure_ascii=False) + "\n").encode()
 
@@ -307,7 +307,7 @@ def _mcp_config(existing, target):
     runtime = target / PROJECT_KIT / "runtime" / "kit.py"
     arguments = _runtime_args(runtime, target, "mcp")
     block = (
-        "[mcp_servers.slicehelm]\n"
+        "[mcp_servers.teamstaq]\n"
         f"command = {json.dumps(executable, ensure_ascii=False)}\n"
         f"args = {json.dumps(arguments, ensure_ascii=False)}\n"
     )
@@ -316,10 +316,10 @@ def _mcp_config(existing, target):
 
         parsed = tomllib.loads(current)
         servers = parsed.get("mcp_servers", {})
-        if isinstance(servers, dict) and "slicehelm" in servers:
-            if servers["slicehelm"] == {"command": executable, "args": arguments}:
+        if isinstance(servers, dict) and "teamstaq" in servers:
+            if servers["teamstaq"] == {"command": executable, "args": arguments}:
                 return existing
-            raise InstallError("A different SliceHelm MCP server already exists.")
+            raise InstallError("A different TeamStaq MCP server already exists.")
     else:
         # Python 3.10 has no TOML parser in the standard library.
         # Refuse ambiguous existing settings instead of overwriting them.
@@ -328,8 +328,8 @@ def _mcp_config(existing, target):
                 raise InstallError("Use Python 3.11 or newer to merge multiline TOML safely.")
         if current.endswith(block):
             return existing
-        if "slicehelm" in current.casefold():
-            raise InstallError("A different SliceHelm MCP server may already exist.")
+        if "teamstaq" in current.casefold():
+            raise InstallError("A different TeamStaq MCP server may already exist.")
 
     if re.search(r"\bmcp_servers[\"']?\s*=", current):
         raise InstallError("Project MCP configuration uses an inline server table.")
@@ -338,8 +338,8 @@ def _mcp_config(existing, target):
     if sys.version_info >= (3, 11):
         result = tomllib.loads(updated)
         expected = {"command": executable, "args": arguments}
-        if result.get("mcp_servers", {}).get("slicehelm") != expected:
-            raise InstallError("Could not add the SliceHelm MCP configuration safely.")
+        if result.get("mcp_servers", {}).get("teamstaq") != expected:
+            raise InstallError("Could not add the TeamStaq MCP configuration safely.")
     return updated.encode("utf-8")
 
 
@@ -382,7 +382,7 @@ def bootstrap(target, *, commit, checksum, dry_run):
         raise InstallError("Target directory must already exist.")
     if not COMMIT.fullmatch(commit) or not CHECKSUM.fullmatch(checksum):
         raise InstallError("Supply a full commit SHA and archive SHA-256 from the installation guide.")
-    url = f"https://codeload.github.com/CoreyRo/SliceHelm/zip/{commit}"
+    url = f"https://codeload.github.com/CoreyRo/TeamStaq/zip/{commit}"
     with urlopen(url, timeout=30) as response:
         contents = response.read(ARCHIVE_LIMIT + 1)
     if len(contents) > ARCHIVE_LIMIT or hashlib.sha256(contents).hexdigest() != checksum:
@@ -390,7 +390,7 @@ def bootstrap(target, *, commit, checksum, dry_run):
     with ZipFile(BytesIO(contents)) as archive:
         payload = _archive_files(archive, commit)
 
-    with TemporaryDirectory(prefix="slicehelm-") as temporary:
+    with TemporaryDirectory(prefix="teamstaq-") as temporary:
         source = Path(temporary).resolve()
         for path, data in payload.items():
             destination = source / path
@@ -402,11 +402,11 @@ def bootstrap(target, *, commit, checksum, dry_run):
 
 def setup_local(source, target, *, dry_run, no_mcp=False):
     plugins = [
-        path for path in (Path("plugins/slicehelm"), Path("plugins/software-delivery-kit"))
+        path for path in (Path("plugins/teamstaq"), Path("plugins/software-delivery-kit"))
         if inspect_path(source / path / ".codex-plugin" / "plugin.json", directory=False)
     ]
     if len(plugins) != 1:
-        raise InstallError("Expected one SliceHelm plugin in the source checkout.")
+        raise InstallError("Expected one TeamStaq plugin in the source checkout.")
     plugin = plugins[0]
     _setup(
         source, target, files=_source_files(plugin), runtime=source / plugin / "runtime" / "kit.py",
@@ -441,13 +441,13 @@ def _setup(source, target, *, files, runtime, dry_run, no_mcp=False):
         check=True, capture_output=True, timeout=30,
     )
     if not json.loads(doctor.stdout).get("initialized"):
-        raise InstallError("Installed SliceHelm runtime did not verify initialization.")
+        raise InstallError("Installed TeamStaq runtime did not verify initialization.")
     for path, original, updated in config_changes:
         _replace_config(path, original, updated)
     if no_mcp:
-        print("SliceHelm runtime is ready. Project MCP configuration was skipped.")
+        print("TeamStaq runtime is ready. Project MCP configuration was skipped.")
     else:
-        print("SliceHelm runtime and project MCP configuration are ready.")
+        print("TeamStaq runtime and project MCP configuration are ready.")
     star = "\u2b50"
     try:
         star.encode(sys.stdout.encoding or "utf-8")

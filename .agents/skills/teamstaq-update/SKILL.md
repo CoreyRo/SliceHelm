@@ -1,13 +1,13 @@
 ---
-name: slicehelm-update
-description: Use when the project owner says “Update SliceHelm” or asks to refresh an existing SliceHelm checkout, project setup, or Codex plugin from the official upstream.
+name: teamstaq-update
+description: Use when the project owner says “Update TeamStaq” or asks to refresh an existing TeamStaq checkout, project setup, or Codex plugin from the official upstream.
 ---
 
-# Update SliceHelm
+# Update TeamStaq
 
-Run from the project's Coordinator chat. Confirm the project root and read its instructions. Identify which surfaces exist and which the request covers. Read and preserve `.delivery-kit/preferences.json` and `SLICEHELM-CARDS.md` where present. An update request covers retrieval of official SliceHelm source for verification. With `github=off`, skip GitHub project actions and PRs. Skip dashboard and GraphRAG operations during the update. With `mcp=off`, skip MCP configuration and probes.
+Run from the project's Coordinator chat. Confirm the project root and read its instructions. Identify which surfaces exist and which the request covers. Read and preserve `.delivery-kit/preferences.json` and `TEAMSTAQ-CARDS.md` where present. An update request covers retrieval of official TeamStaq source for verification. With `github=off`, skip GitHub project actions and PRs. Skip dashboard and GraphRAG operations during the update. With `mcp=off`, skip MCP configuration and probes.
 
-- **Source checkout:** A Git clone of `https://github.com/CoreyRo/SliceHelm.git`.
+- **Source checkout:** A Git clone of `https://github.com/CoreyRo/TeamStaq.git`.
 - **Project installation:** Project-local skills, guidance, templates and, for a full setup, runtime and plugin files under `.delivery-kit/`. Older setups may omit this skill or use a subset of files.
 - **Codex marketplace plugin:** A plugin installed through the user's Codex profile. A project-local marketplace entry pointing into `.delivery-kit/plugin` is part of the project installation.
 
@@ -18,8 +18,8 @@ Preserve project state, tracker data, evidence, indexes, credentials, and existi
 Use the official URL for a fresh check each time, even when the plugin version and current revision match. Use empty, disposable locations outside the target project for the source preview, candidate install, and rollback copies.
 
 ```sh
-git ls-remote --symref https://github.com/CoreyRo/SliceHelm.git HEAD
-git clone https://github.com/CoreyRo/SliceHelm.git "NEW_SOURCE"
+git ls-remote --symref https://github.com/CoreyRo/TeamStaq.git HEAD
+git clone https://github.com/CoreyRo/TeamStaq.git "NEW_SOURCE"
 git -C "NEW_SOURCE" remote get-url origin
 git -C "NEW_SOURCE" rev-parse HEAD
 ```
@@ -54,17 +54,17 @@ With `mcp=off`, include `--no-mcp` in both full-setup commands. The installer st
 
 ## Refresh an authorized marketplace plugin
 
-Run `codex plugin marketplace list` and `codex plugin list --marketplace slicehelm-marketplace` to identify the configured entry and installation. Use the actual verified marketplace name if it differs. Confirm it resolves to the official Git source. If this Codex exposes the command and the user authorized the profile change, refresh the named marketplace only.
+Run `codex plugin marketplace list` and `codex plugin list --marketplace teamstaq-marketplace` to identify the configured entry and installation. Use the actual verified marketplace name if it differs. Confirm it resolves to the official Git source. If this Codex exposes the command and the user authorized the profile change, refresh the named marketplace only.
 
 ```sh
-codex plugin marketplace upgrade slicehelm-marketplace
+codex plugin marketplace upgrade teamstaq-marketplace
 ```
 
 This command refreshes a marketplace snapshot. Inspect the installed plugin separately and compare its loaded files or reported revision to the verified source. A matching version or successful marketplace refresh alone cannot establish the installed revision. If CLI support or installed-cache refresh is missing, use an explicit update action for that plugin in the Codex UI if available and authorized. Otherwise report the remaining marketplace work and offer the project-local installation path. Preserve the installed plugin and unrelated marketplace entries.
 
 ## Verify and roll back
 
-For upgraded full setups preserve local preferences, checkpoints and the tracker. Run `python -B .delivery-kit/runtime/kit.py context sync` from the target with the approved sources, then check `context get-index-health` and a known task. Do not auto-migrate other indexes. Run the SliceHelm doctor for full setups. Compare the resulting health to the existing installation. Open a fresh trusted Codex session in the project, check that the updated `slicehelm-update` skill and the project's existing SliceHelm skills are discoverable, and confirm the expected copies load. With `mcp=on`, use `codex mcp list` as a configuration check, then verify the configured local SliceHelm server with a client handshake and `tools/list`. When MCP is on and an approved local literal index already exists, use a read-only query against that index for a known result. When MCP is on, report absent or unreachable MCP separately from skill discovery.
+For upgraded full setups preserve local preferences, checkpoints and the tracker. Run `python -B .delivery-kit/runtime/kit.py context sync` from the target with the approved sources, then check `context get-index-health` and a known task. Do not auto-migrate other indexes. Run the TeamStaq doctor for full setups. Compare the resulting health to the existing installation. Open a fresh trusted Codex session in the project, check that the updated `teamstaq-update` skill and the project's existing TeamStaq skills are discoverable, and confirm the expected copies load. With `mcp=on`, use `codex mcp list` as a configuration check, then verify the configured local TeamStaq server with a client handshake and `tools/list`. When MCP is on and an approved local literal index already exists, use a read-only query against that index for a known result. When MCP is on, report absent or unreachable MCP separately from skill discovery.
 
 ```sh
 python -B "TARGET/.delivery-kit/runtime/kit.py" doctor --root "TARGET"

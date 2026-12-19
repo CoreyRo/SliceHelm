@@ -34,7 +34,7 @@ class PreferencesTests(unittest.TestCase):
         self.directory = self.root / ".delivery-kit"
         self.directory.mkdir(parents=True)
         self.preferences = self.directory / "preferences.json"
-        self.cards = self.root / "SLICEHELM-CARDS.md"
+        self.cards = self.root / "TEAMSTAQ-CARDS.md"
 
     def invoke(self, *args, root=None):
         return subprocess.run(

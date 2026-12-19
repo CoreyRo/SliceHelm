@@ -1,4 +1,4 @@
-"""Preview or apply a reviewable update of SliceHelm's managed project files."""
+"""Preview or apply a reviewable update of TeamStaq's managed project files."""
 
 import argparse
 from dataclasses import dataclass
@@ -15,7 +15,7 @@ sys.path.insert(0, str(SOURCE_ROOT))
 from install import COMPANION, INSTRUCTIONS, InstallError, inspect_path, _source_files, _validate_close_reference, _validate_workflow
 
 
-PLUGIN_ROOTS = (Path("plugins/slicehelm"), Path("plugins/software-delivery-kit"))
+PLUGIN_ROOTS = (Path("plugins/teamstaq"), Path("plugins/software-delivery-kit"))
 PLUGIN_MANIFEST = Path(".codex-plugin/plugin.json")
 
 
@@ -45,7 +45,7 @@ def _relative(path):
 def _plugin_root(source):
     found = [path for path in PLUGIN_ROOTS if inspect_path(source / path / PLUGIN_MANIFEST, directory=False)]
     if len(found) != 1:
-        raise InstallError(f"Expected one SliceHelm plugin checkout at {source}")
+        raise InstallError(f"Expected one TeamStaq plugin checkout at {source}")
     return found[0]
 
 
@@ -117,7 +117,7 @@ def _replace(path, expected, desired):
         path.unlink()
         return
 
-    with NamedTemporaryFile(dir=path.parent, prefix=".slicehelm-update-", delete=False) as temp:
+    with NamedTemporaryFile(dir=path.parent, prefix=".teamstaq-update-", delete=False) as temp:
         staged = Path(temp.name)
         try:
             temp.write(desired.contents)
@@ -168,7 +168,7 @@ def _apply(changes):
 
 def main(argv=None, *, source=SOURCE_ROOT):
     parser = argparse.ArgumentParser(
-        description="Compare installed SliceHelm files against a clean checkout of the installed release. "
+        description="Compare installed TeamStaq files against a clean checkout of the installed release. "
                     "Run this script from the reviewed new release. Preview is the default."
     )
     parser.add_argument("target", type=Path, help="existing project directory")

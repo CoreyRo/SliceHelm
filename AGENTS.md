@@ -6,7 +6,7 @@ Keep one leading ⭐ on the primary Coordinator chat at setup and resume. Follow
 
 ## Project preferences
 
-Respect host instructions, project overrides, owner scope and explicit holds. Preserve unsaved work. Ask all six setup choices together before configuration. Read `.delivery-kit/preferences.json` before integrations. Use Markdown Kanban in `SLICEHELM-CARDS.md` or only the approved Linear project. Honor disabled GitHub, dashboard and MCP settings. Local Git remains available. Keep GraphRAG optional. Require separate authority for remote actions, providers, disclosure, costs, publication and deployment. Only the owner handles credentials.
+Respect host instructions, project overrides, owner scope and explicit holds. Preserve unsaved work. Ask all six setup choices together before configuration. Read `.delivery-kit/preferences.json` before integrations. Use Markdown Kanban in `TEAMSTAQ-CARDS.md` or only the approved Linear project. Honor disabled GitHub, dashboard and MCP settings. Local Git remains available. Keep GraphRAG optional. Require separate authority for remote actions, providers, disclosure, costs, publication and deployment. Only the owner handles credentials.
 
 ## Project workflow
 

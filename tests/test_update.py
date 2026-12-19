@@ -14,7 +14,7 @@ from scripts import update
 
 
 SKILL = Path(".agents/skills/normal-work/SKILL.md")
-ADDITION = Path(".agents/skills/slicehelm-update/SKILL.md")
+ADDITION = Path(".agents/skills/teamstaq-update/SKILL.md")
 OPTIMIZATION_FILES = (
     Path(".agents/skills/optimization-coordinator/SKILL.md"),
     Path(".delivery-kit/plugin/skills/optimization-coordinator/SKILL.md"),
@@ -27,7 +27,7 @@ NEW_FILES = (
     *CLOSE_FILES,
     *OPTIMIZATION_FILES,
     ADDITION,
-    Path(".delivery-kit/plugin/skills/slicehelm-update/SKILL.md"),
+    Path(".delivery-kit/plugin/skills/teamstaq-update/SKILL.md"),
     Path(".agents/skills/markdown-kanban/SKILL.md"),
     Path(".delivery-kit/plugin/skills/markdown-kanban/SKILL.md"),
     Path(".delivery-kit/runtime/preferences.py"),
@@ -230,13 +230,13 @@ class UpdateTests(unittest.TestCase):
                 raise
             # Junctions exercise the same reparse-point guard without requiring Developer Mode.
             fixture_env = os.environ | {
-                "SLICEHELM_TEST_JUNCTION": str(link),
-                "SLICEHELM_TEST_JUNCTION_TARGET": str(self.new / SKILL.parent),
+                "TEAMSTAQ_TEST_JUNCTION": str(link),
+                "TEAMSTAQ_TEST_JUNCTION_TARGET": str(self.new / SKILL.parent),
             }
             result = subprocess.run(
                 ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-                 "New-Item -ErrorAction Stop -ItemType Junction -Path $env:SLICEHELM_TEST_JUNCTION "
-                 "-Target $env:SLICEHELM_TEST_JUNCTION_TARGET | Out-Null"],
+                 "New-Item -ErrorAction Stop -ItemType Junction -Path $env:TEAMSTAQ_TEST_JUNCTION "
+                 "-Target $env:TEAMSTAQ_TEST_JUNCTION_TARGET | Out-Null"],
                 env=fixture_env, capture_output=True, check=False,
             )
             if result.returncode:
@@ -262,7 +262,7 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual((self.target / update.INSTRUCTIONS).read_bytes(), b"unchanged")
         self.assertEqual((self.target / SKILL).read_bytes(), b"old instructions")
         self.assertFalse((self.target / ADDITION.parent).exists())
-        self.assertFalse(list(self.target.rglob(".slicehelm-update-*")))
+        self.assertFalse(list(self.target.rglob(".teamstaq-update-*")))
 
 
 if __name__ == "__main__":
