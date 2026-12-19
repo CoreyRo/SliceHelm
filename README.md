@@ -1,16 +1,16 @@
-# TeamStaq
+# TeamStaq · AI agent orchestration for OpenAI Codex
 
 **One developer. An entire studio.**
 
-*Your AI-powered software development studio inside Codex.*
+TeamStaq coordinates AI coding agents across long-running software and game development projects. Use Codex to plan milestones, manage a Markdown or Linear Kanban board, divide work among developers, verify changes and prepare a release.
 
-Created by Corey Rodems ([@CoreyRo](https://github.com/CoreyRo))
+**[Get started in Codex](#start-with-codex) · [Compare workflow modes](#choose-how-much-of-the-workflow-to-hand-over) · [App development example](codex-software-development.md) · [Game development example](codex-game-development.md)**
 
-[Credits and acknowledgments](CREDITS.md)
+## How TeamStaq coordinates a software project
 
-TeamStaq is for solo developers, project managers and teams building large applications and games across many releases. It coordinates AI specialists in project management, design, engineering, QA and release management.
+Imagine you change how a game saves inventory. The new save loads, but can a player still craft an item after loading an older save? TeamStaq keeps that question attached to the work. The developer records what passed, QA checks the remaining risks, and you can see what still blocks release when you return in a new chat.
 
-Describe what you want to ship. TeamStaq turns that goal into a plan and keeps each feature connected to its Kanban cards, code changes, test results and release notes. When you return to the project, you can see what shipped, what’s blocked and which decisions need your approval.
+Solo developers can run the whole workflow from one Coordinator chat. Teams with an existing backlog and review process can hand off just the development work.
 
 **Plan it. Build it. Test it. Ship it.**
 
@@ -59,6 +59,8 @@ A checkmark means included. A blank means you manage that step yourself. The fir
 
 [Set or change your mode](INSTALL.md#workflow-modes). The mode controls responsibilities. Normal Work and Swarm control staffing. Enabling a feature never grants permission to merge, publish or deploy.
 
+Created by Corey Rodems ([@CoreyRo](https://github.com/CoreyRo)) · [Credits and acknowledgments](CREDITS.md)
+
 ## Projected token use on long-running projects
 
 | Project scope | Astra alone | With TeamStaq | Projected savings |
@@ -75,12 +77,12 @@ A checkmark means included. A blank means you manage that step yourself. The fir
 Open a chat for your intended project in Codex and paste this request. Keep that chat as your **⭐ Coordinator** and send new work requests there so project decisions and delivery evidence stay together.
 
 ```text
-Act as my ⭐ Coordinator in this chat. Read INSTALL.md at https://github.com/CoreyRo/TeamStaq and ask for the workflow mode, any Custom features and six setup choices in one prompt. Then set up this project with my choices, preserve existing files, and verify setup.
+Act as my ⭐ Coordinator in this chat. Read https://github.com/CoreyRo/TeamStaq/blob/main/INSTALL.md and ask for the workflow mode, any Custom features and six setup choices in one prompt. Then set up this project with my choices, preserve existing files, and verify setup.
 ```
 
 Codex needs access to the public source and permission to write in the project. The Coordinator asks once before setup about your workflow mode, tracker, GitHub, QA merge consent, dashboard, MCP and graph search. The defaults use project-local Markdown cards in `TEAMSTAQ-CARDS.md` and local MCP, with GitHub and the dashboard off and graph search deferred. The local workflow uses Python 3.10 or newer and needs no GitHub or Linear account. The [installation guide](INSTALL.md) covers direct Python use and manual Markdown setup.
 
-In Full Studio, start with a vertical slice, one outcome a person can exercise through the normal interface. For **Export filtered orders as CSV** (**EXPORT-01**), apply a status filter, select Export CSV, and verify the download contains the matching rows. Record the requested behavior, who owns it, and the observed result. Empty exports and special characters can be added as scenarios when they are in scope. A visible first slice gives the team feedback while changes are still small. Before assigning parallel work, confirm the host has available capacity and each worker has a ready task with its own write scope. One focused check per card keeps coordination light, while integrated checks catch failures that appear when the full workflow comes together.
+Follow a worked example for [Kanban and QA on a web application](codex-software-development.md) or [coordinating Unity developers on a game](codex-game-development.md).
 
 Ask “May QA merge approved changes after all gates pass?” alongside the other preferences. Default to **No** (`qa_merge=off`). The CLI accepts `--qa-merge on` or `--qa-merge off`. Enabling it requires managed QA and release plus `github=on`.
 
@@ -105,6 +107,28 @@ In Full Studio, try it with one already requested change. Fill in the [slice tem
 - [Follow the delivery workflow](02-Delivery.md) with the complete CSV example.
 - [Use the runtime](RUNTIME.md) for local cards, worker activity, and project status.
 - [Explore automation recipes](03-Automation.md) and their manual equivalents.
+
+## Frequently asked questions
+
+### Can I use TeamStaq with my existing Kanban board?
+
+Yes. Full Studio supports project-local Markdown cards or an approved Linear project. If your team already manages its own backlog elsewhere, choose Orchestrator and supply a ready task. You keep the board and PR workflow.
+
+### Can I coordinate multiple Codex agents without giving them merge access?
+
+Yes. Assign separate work to developers and keep QA merging off. Parallel work depends on your host’s capacity. [Normal Work and Swarm](CAPACITY.md) set staffing limits independently of workflow mode.
+
+### How does TeamStaq remember project decisions between Codex sessions?
+
+TeamStaq saves project records and checkpoints locally. The [context compiler](CONTEXT.md) looks up relevant instructions, dependencies and evidence for the current role. A new session can resume from those records. Explicit holds stay in force.
+
+### Do I need an MCP server or a vector database?
+
+No. You can use the local Python CLI and SQLite text search with MCP off. [Vector search](VECTORS.md) and [Microsoft GraphRAG](04-GraphRAG-and-MCP.md) are optional.
+
+### Does TeamStaq reduce Codex token usage?
+
+It can reduce repeated context when a project spans many sessions. Coordination also uses tokens. Compare the [measured retrieval example](#measured-context-retrieval) with the [assumptions behind the project estimates](#project-cost-assumptions) before budgeting.
 
 ## Project cost assumptions
 
