@@ -11,11 +11,10 @@ Record the goal and boundaries in the [product brief](Templates/Product-Brief.md
 | Role | Responsibility |
 | --- | --- |
 | Owner | Defines the outcome and authorizes scope and release decisions |
-| Coordinator | Plans milestones and vertical slices, resolves dependencies and allocates authorized work |
+| Coordinator | Plans milestones and vertical slices, resolves dependencies and assigns authorized work directly to specialists |
 | PM | Searches existing coverage, administers the tracker, verifies parent and milestone relationships, and reports verified status |
-| Department lead | Coordinates the assigned department's execution and exclusive ownership |
 | Card owner | Implements and verifies the assigned scenario within its write scope |
-| QA | Accepts completed testable cards, checks uncovered acceptance, records verdicts, and routes defects |
+| Independent QA | Accepts completed testable cards, checks uncovered acceptance, records verdicts, and routes defects |
 | Reviewer | Reviews evidence and changes under the project's review rules |
 | Acceptance owner | Exercises the integrated user workflow and records the result |
 
@@ -29,7 +28,7 @@ Have the technical owner run the project's documented focused baseline procedure
 
 ## Choose a local setup
 
-Use the [one-paste Codex setup or the Python installer](INSTALL.md) to add project-local instructions and skills and initialize the runtime. Setup preserves existing work and starts without example tasks. Use `--setup --demo` only in a fresh demonstration project. Follow [project administration](.agents/skills/project-administration/SKILL.md#project-lifecycle) to review discovery and reconcile existing instructions and chats. Authorize project indexing separately. The [context subsystem](CONTEXT.md) uses SQLite and FTS5, with optional local semantic ranking. GraphRAG remains an optional integration. Keep `.delivery-kit/` local and ignored by Git. Never commit its local state. To maintain the workflow by hand, adapt [the project instructions template](Templates/AGENTS.md) and copy only the templates your team wants to maintain.
+Use the [one-paste Codex setup or the Python installer](INSTALL.md) to add project-local instructions and skills and initialize the runtime. Setup preserves existing work and starts without example tasks. Use `--setup --demo` only in a fresh demonstration project. Follow [project administration](.agents/skills/project-administration/SKILL.md#project-lifecycle) to review discovery and reconcile existing instructions and [active assignments](CONTINUITY.md). Authorize project indexing separately. The [context subsystem](CONTEXT.md) uses SQLite and FTS5, with optional local semantic ranking. GraphRAG remains an optional integration. Keep `.delivery-kit/` local and ignored by Git. Never commit its local state. To maintain the workflow by hand, adapt [the project instructions template](Templates/AGENTS.md) and copy only the templates your team wants to maintain.
 
 Suggested layout for a new project. Adapt the documentation directory and retain existing source and test locations.
 

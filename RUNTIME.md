@@ -143,7 +143,7 @@ external release status from a local record.
 
 ## Operational context
 
-For registered workers pass `--recipient ID` on context requests. Handle [pending updates](CONTINUITY.md) before dispatch. Defer paused workers. A receipt identifies a delivery and requires confirmation from the recipient before acknowledgment.
+Follow [continuity](CONTINUITY.md) to check current instructions, ownership and holds before dispatch. Use a scoped brief for each specialist.
 
 Use `context sync` for incremental changes and `context sync --verify-all` to recheck all approved content after a restore or suspected timestamp mismatch. Read-only requests never initiate maintenance.
 

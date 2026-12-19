@@ -255,15 +255,10 @@ def _claim(root, state, args, features):
 
     if not ID.fullmatch(args.id) or any(not ID.fullmatch(resource) for resource in args.resource):
         raise ValueError("Use simple IDs for workers and resources.")
-    if continuity.pending(root, args.id):
-        raise ValueError("Refresh the registered worker before claiming work.")
-    registered = state.get("continuity", {}).get("members", {}).get(args.id)
-    if registered:
-        if registered["kind"] != "worker":
-            raise ValueError("Only a registered execution worker can claim work.")
-        if args.department and args.department != registered["department"]:
-            raise ValueError("Department must match the adopted worker.")
-        args.department = registered["department"]
+    if continuity.pending(root, args.id, state=state):
+        raise ValueError("Refresh the primary Coordinator before claiming work.")
+    if args.id in continuity._members(root, state):
+        raise ValueError("The primary Coordinator cannot claim specialist work.")
     roles = require_role(features, args.id)
     if args.department:
         if not ID.fullmatch(args.department):
@@ -312,12 +307,11 @@ def _worker_update(root, state, args, features):
     for worker in state["workers"]:
         if worker["id"] == args.id and worker["status"] == "active":
             if args.action != "stop":
-                if continuity.pending(root, args.id):
-                    raise ValueError("Refresh the registered worker before updating work.")
+                if continuity.pending(root, args.id, state=state):
+                    raise ValueError("Refresh the primary Coordinator before updating work.")
+                if args.id in continuity._members(root, state):
+                    raise ValueError("Stop and reclaim work with a specialist ID.")
                 department = worker.get("department")
-                registered = state.get("continuity", {}).get("members", {}).get(args.id)
-                if registered and (registered["kind"] != "worker" or registered["department"] != department):
-                    raise ValueError("Stop and reclaim work under the registered department.")
                 if department:
                     require_role(features, department)
                 policy.check_staffing(root, [row for row in state["workers"] if row is not worker],

@@ -32,12 +32,12 @@ def mode_procedures(features):
         "Reconcile the approved tracker against evidence." if "kanban" in features else "The owner manages the board.",
     ]
     if "orchestration" in features:
-        routing.append("Coordinate ready work with exclusive ownership, dependencies and completion evidence. "
+        routing.append("One Coordinator assigns ready work directly to on-demand specialists. Keep ownership exclusive, check dependencies and collect evidence. No worker delegation. "
                        "Start in Normal Work (four workers per department). Swarm requires explicit activation (seven).")
     checks = [
         "Developers smoke-test changed behavior and affected dependencies." if "smoke" in features else "",
         "Record revision, inputs, criteria, commands, outcomes and gaps. Reuse valid evidence.",
-        ("Independent QA covers remaining acceptance gaps. Run regression only after slice completion. "
+        ("Independent QA covers remaining acceptance gaps. Follow project regression timing, defaulting to slice completion. "
          "Verify builds at milestone completion unless explicitly requested earlier. Require exact-head review."
          if "qa" in features else "Hand evidence to the owner for independent QA."),
         "Require all review and release gates." if "release" in features else "The owner handles PRs and releases.",
@@ -348,6 +348,9 @@ class Index:
 
     def mandatory_documents(self, role, task, operation, missing=None):
         seeds = set(self.kernels)
+        if (canonical_role(role) == "pm" and "department-delegation" in self.skills
+                and "department-delegation" not in self.disabled):
+            seeds.add(self.skills["department-delegation"])
         seeds.update(row["document_id"] for row in self.matching_rules(role, task, operation) if row["mandatory"])
         for trigger, skills in OPERATION_SKILLS.items():
             if trigger_matches(trigger, task, operation):

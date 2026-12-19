@@ -5,7 +5,7 @@
 - **Key and outcome** · [Stable key and user-visible outcome]
 - **Milestone** · [Required stable milestone ID, outcome and completion gate]
 - **Authorization** · [Owner decision or reference]
-- **Accountable lead** · [Role]
+- **Accountable owner** · [Role]
 - **Integrated acceptance** · [Starting state, normal user actions, expected result]
 - **Release boundary** · [Included scenarios and applicable review or release authority]
 - **Scenario links** · [Child card links]

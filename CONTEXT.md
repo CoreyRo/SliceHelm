@@ -26,7 +26,7 @@ With Linear enabled, pass the issue ID as `scope` even without a local card. Ver
 
 The first two layers implement standing rules. Procedures live in skills. Mutable context belongs in project records. Keep changing assignments out of standing instructions.
 
-Default estimated budgets are 3000 for Coordinator, 2200 for leads, 1400 for implementation, 1000 for PM, 1800 for QA and 2000 for research. Increase the budget for a specific missing dependency. Mandatory material and live state can exceed it. `estimatedTokens` is an approximation of passage and live content, excluding host instructions and protocol overhead.
+Default estimated budgets are 3000 for Coordinator, 1400 for implementation, 1000 for PM, 1800 for QA and 2000 for research. Increase the budget for a specific missing dependency. Mandatory material and live state can exceed it. `estimatedTokens` is an approximation of passage and live content, excluding host instructions and protocol overhead.
 
 ## Approve sources and declare relationships
 
@@ -90,7 +90,7 @@ After a full `get_context` response, the same worker can supply `kernelReceipt` 
 
 ### Current instruction delivery
 
-Run `python -B scripts/benchmark_login.py` with `tiktoken` and the `o200k_base` vocabulary. Across six stages, fresh workers received 7,852 passage tokens. Returning workers received 5,950. With three verified stage decisions they received 4,126, a 47.5% reduction from fresh workers. The script also reports 10,025 tokens for carrying prior procedures forward manually. That column models a specific handoff habit. It does not represent an average chat user.
+Run `python -B scripts/benchmark_login.py` with `tiktoken` and the `o200k_base` vocabulary. Across six stages, fresh workers received 7,342 passage tokens. Returning workers received 5,641. With three verified stage decisions they received 3,906, a 46.8% reduction from fresh workers. The script also reports 9,461 tokens for carrying prior procedures forward manually. That column models a specific handoff habit. It does not represent an average chat user.
 
 For [retrieval results](BENCHMARKS.md#measured-context-retrieval), add `--tokens` to the context benchmark. The two fixtures measure different work and their savings overlap.
 

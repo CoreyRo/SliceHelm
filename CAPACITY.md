@@ -1,8 +1,8 @@
 # Worker capacity
 
-Start each new assignment in [Normal Work](.agents/skills/normal-work/SKILL.md). Each department has a default ceiling of four concurrent execution subagents, excluding its coordinator. Delegate only authorized independent work and fill available productive capacity. Department limits are independent, and actual host capacity, project rules and shared resources still constrain launches. Codex chooses its own default when its concurrency setting is unset.
+Start each new assignment in [Normal Work](.agents/skills/normal-work/SKILL.md). When orchestration is enabled, one primary Coordinator directly assigns specialists on demand. Each logical department has a default ceiling of four concurrent execution subagents. The primary Coordinator is outside these limits. Delegate only authorized independent work and fill available productive capacity. Department limits are independent, and actual host capacity, project rules and shared resources still constrain launches. Codex chooses its own default when its concurrency setting is unset.
 
-Configure Codex for at least seven subagents if you plan to use [Swarm](.agents/skills/swarm/SKILL.md). Explicit Swarm authorization for the current assignment permits seven concurrent execution subagents per department, excluding its coordinator, when at least seven useful independent tasks are ready and capacity permits. The Coordinator may use a higher limit with explicit approval and host support. Keep prerequisite work serial. Follow [department delegation](.agents/skills/department-delegation/SKILL.md) for assignment tracking, verified launches, capacity refills and completion.
+Configure Codex for at least seven subagents if you plan to use [Swarm](.agents/skills/swarm/SKILL.md). Explicit Swarm authorization for the current assignment permits seven concurrent execution subagents per department when enough independent work and host capacity are available. Keep prerequisite work serial. Follow [department delegation](.agents/skills/department-delegation/SKILL.md) for assignment tracking, verified launches, capacity refills and completion.
 
 ## Set the Codex limit
 

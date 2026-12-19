@@ -141,8 +141,12 @@ Start the Coordinator chat title with the star symbol ({star}), followed by
 " Coordinator". Codex should continue with the handoff below in the same chat
 right after setup. If you ran setup from a shell, paste the handoff into that chat.
 
-Review the adoption profile and confirm existing roles before assigning work.
-Keep the existing Coordinator and department ownership. Never replace them automatically. Use the confirmed setup
+Review the adoption profile. Use one Coordinator chat for the project. Reuse the
+verified Coordinator and preserve active assignments, holds and local records.
+Treat legacy department routing as history. Only with orchestration enabled,
+the Coordinator delegates directly to specialist subagents on demand.
+Setup requires no worker registration or cross-chat acknowledgments.
+Use the confirmed setup
 preferences. If they're missing, ask for them together and include this question.
 Would you like to set up Microsoft GraphRAG now?
 {preferences}

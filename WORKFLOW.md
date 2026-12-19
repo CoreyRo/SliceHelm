@@ -18,7 +18,7 @@
 | Manage milestones and break goals into slices | | ✅ | | Optional |
 | Assign a project manager to coordinate status | | ✅ | | Optional |
 | Maintain a Markdown or Linear Kanban board | | ✅ | | Optional |
-| Coordinate specialized departments and track ownership | | ✅ | ✅ | Optional |
+| Assign specialists directly and track ownership | | ✅ | ✅ | Optional |
 | Reuse workers and send only changes on follow-up | | ✅ | ✅ | Optional |
 | Require developer smoke checks before handoff | | ✅ | ✅ | Optional |
 | Route remaining checks to independent QA | | ✅ | | Optional |
@@ -85,7 +85,7 @@ Yes. Full Studio supports project-local Markdown cards or an approved Linear pro
 
 ### Can I coordinate multiple Codex agents without giving them merge access?
 
-Yes. Assign separate work to developers and keep QA merging off. Parallel work depends on your host’s capacity. [Normal Work and Swarm](CAPACITY.md) set staffing limits independently of workflow mode.
+Yes. The primary Coordinator [assigns specialists directly](CONTINUITY.md) for independent work as needed. Keep QA independent and QA merging off. Parallel work depends on your host’s capacity. [Normal Work and Swarm](CAPACITY.md) set staffing limits independently of workflow mode.
 
 ### How does TeamStaq remember project decisions between Codex sessions?
 
@@ -126,7 +126,7 @@ Open the CSV example packet, then use the [slice template](Templates/Slice.md) t
 
 ## Optional optimization
 
-The top-level optimization coordinator stays dormant until the project owner explicitly activates it. It can then coordinate all departments directly for a [bounded hill climb](02-Delivery.md#optional-optimization) against a measurable goal.
+The primary Coordinator uses the optimization skill only when the project owner explicitly activates it. The Coordinator can then assign specialists across departments for a [bounded hill climb](02-Delivery.md#optional-optimization) against a measurable goal.
 
 ## Operating skills
 

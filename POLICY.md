@@ -24,9 +24,9 @@ python -B .delivery-kit/runtime/kit.py policy set --clear regression --apply
 
 The CLI rejects unknown settings, duplicate keys and invalid types. Policy guidance applies only to enabled work. Read the policy directly when context delivery is unavailable. Keep any stricter owner, host or project requirements.
 
-With either staffing override, every `worker claim` needs a stable `--department` ID. Each department has its own cap excluding the coordinator. Resolve active legacy claims lacking a department before using named claims. Swarm claims also require `--staffing swarm --swarm-authorized` to acknowledge the owner's existing activation for that assignment. Each new claim defaults to Normal Work. A claim records a reservation and does not launch a worker.
+With either staffing override, every `worker claim` needs a stable `--department` ID. Each department has its own cap excluding the primary Coordinator. Resolve active legacy claims lacking a department before using named claims. Swarm claims also require `--staffing swarm --swarm-authorized` to acknowledge the owner's existing activation for that assignment. Each new claim defaults to Normal Work. A claim records a reservation and does not launch a worker.
 
-Worker updates recheck the current cap, enabled roles, department, holds and registered worker acknowledgment. Stopping remains available when a worker cannot continue. For local `handoff ID`, concise reports keep worker identity and status while omitting claim details. Detailed reports add up to ten recent events for the requested scope. Neither choice sends messages.
+Worker updates recheck the current cap, enabled roles, department and holds. Stopping remains available when a worker cannot continue. For local `handoff ID`, concise reports keep worker identity and status while omitting claim details. Detailed reports add up to ten recent events for the requested scope. Neither choice sends messages.
 
 ## Enforce verification at completion
 

@@ -26,6 +26,6 @@ At [closure](.agents/skills/slice-operations/references/close.md) link the [revi
 
 ## Optional optimization
 
-The top-level [optimization-coordinator](.agents/skills/optimization-coordinator/SKILL.md) stays dormant until the owner explicitly activates it for a scoped goal. It can then coordinate all departments directly under existing capacity and ownership limits.
+The primary Coordinator uses [optimization-coordinator](.agents/skills/optimization-coordinator/SKILL.md) only when the owner explicitly activates it for a scoped goal. The Coordinator then assigns specialists directly across departments under existing capacity and ownership limits.
 
 Use bounded hill climbing. Set a baseline, metric, minimum improvement, correctness constraints, and time or trial limit. Change one variable at a time and compare under matching conditions. Keep a candidate only if it clears the threshold and preserves every constraint. Revert only the experimental change otherwise. Stop at the goal, a plateau, or the limit, whichever comes first. Report the best verified result and return to dormancy. Existing QA and release rules still apply.

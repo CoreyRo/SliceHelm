@@ -8,7 +8,7 @@ For the one-paste flow, the Coordinator identifies the open project's root and r
 
 Ask **“Install TeamStaq”** with the setup skill available in the target project. Check project records and host access before assigning a chat. Reuse the verified primary Coordinator. If a recorded chat is inaccessible, preserve its identity and report the gap. Only designate the current chat when no prior Coordinator exists. Send new work requests there so the Coordinator can capture scope, agree on acceptance evidence, and track delivery under your project's rules.
 
-At initialization and resume, follow the [project administration skill](.agents/skills/project-administration/SKILL.md) to ensure exactly one leading ⭐ on the primary Coordinator chat's title. Keep worker titles unchanged. If the supported title update is unavailable, follow the skill's manual alternative.
+At initialization and resume, follow the [project administration skill](.agents/skills/project-administration/SKILL.md) to ensure exactly one leading ⭐ on the primary Coordinator chat's title. With orchestration enabled, the Coordinator assigns specialists directly as work becomes ready. Setup needs only the primary chat. Keep worker titles unchanged. If the supported title update is unavailable, follow the skill's manual alternative.
 
 ## Choose project knowledge setup
 
@@ -121,7 +121,7 @@ Verify that `doctor` reports `"initialized": true`. Fresh projects start without
 
 Ask **“Optimize my project”** for a local diagnostic review. Run `doctor`, `optimize` and `metrics show` through `python -B .delivery-kit/runtime/kit.py`. Keep observed counts separate from estimates. Preview policy changes with `policy set --communications concise`, for example. Add `--apply` only for an approved change, then run `policy verify`.
 
-With knowledge and context enabled, for approved legacy sources review `migrate preview SOURCE` and require approval of its digest before `migrate apply SOURCE --approve SHA256`. Follow [project administration](.agents/skills/project-administration/SKILL.md#refresh-existing-chats) to verify the roster and deliver relevant changes at safe checkpoints. Defer inactive chats. Local records alone cannot verify delivery.
+With knowledge and context enabled, for approved legacy sources review `migrate preview SOURCE` and require approval of its digest before `migrate apply SOURCE --approve SHA256`. Follow [project administration](.agents/skills/project-administration/SKILL.md#refresh-active-work) to preserve active ownership and holds. Apply current instructions to new assignments and brief affected workers at safe checkpoints.
 
 Preview `repair`, `rollback` or `uninstall` as needed. Check the affected paths and backups. Repeat only the approved operation with `--apply`. Preserve owner changes and verify the result. See [lifecycle procedures](LIFECYCLE.md).
 

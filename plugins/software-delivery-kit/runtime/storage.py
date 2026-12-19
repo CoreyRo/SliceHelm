@@ -98,6 +98,14 @@ def locked_state(root: Path):
         existing = initialized(root)
         state = read_state(root)
         before = json.dumps(state, ensure_ascii=False, indent=2)
+        # Retire old routing only on successful writes. Holds, reservations,
+        # tasks and verification receipts live outside the chat registry.
+        continuity = state.get("continuity")
+        if isinstance(continuity, dict) and isinstance(continuity.get("members"), dict):
+            members = continuity["members"]
+            for key, row in list(members.items()):
+                if isinstance(row, dict) and row.get("kind") in ("worker", "department"):
+                    del members[key]
         yield state
         after = json.dumps(state, ensure_ascii=False, indent=2)
         if existing and before == after:

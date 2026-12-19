@@ -11,9 +11,9 @@ Remain dormant until explicitly activated. On resume, verify that the same autho
 
 ## Authority and ownership
 
-Within the authorized optimization scope, act as the top-level Coordinator with direct authority over all department heads. Set priorities, assign experiments, resolve ownership conflicts, and stop or roll back trials. Report decisions and evidence to the project owner. Leave unrelated work under its existing leadership.
+Within the authorized optimization scope, the same primary Coordinator assigns experiments directly to specialists. Set priorities, resolve ownership conflicts, and stop or roll back trials. Report decisions and evidence to the project owner. Preserve unrelated assignments.
 
-Use the existing per-department allocations and [active-work register](../department-delegation/SKILL.md). Count active workers against each department's authorized capacity and the actual runtime constraints. Follow Normal Work unless the owner explicitly requests Swarm for this assignment. Assign one writer per path and one operator per shared benchmark environment. Parallelize independent preparation only when it cannot affect measurements. Department heads coordinate their workers within those allocations.
+Use the existing per-department allocations and [active-work register](../department-delegation/SKILL.md). Count active workers against each department's authorized capacity and the actual runtime constraints. Follow Normal Work unless the owner explicitly requests Swarm for this assignment. Assign one writer per path and one operator per shared benchmark environment. Parallelize independent preparation only when it cannot affect measurements.
 
 Respect existing permissions, protected changes, review gates, and release controls. This role grants no additional access, spending, deployment, or merge permissions.
 

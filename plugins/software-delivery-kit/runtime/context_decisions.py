@@ -12,9 +12,9 @@ import workflow
 # Changes to the source or its chunking need a fresh review of the corresponding brief.
 PINS = {
     "department-delegation": (
-        "370d795295858c11f388ec8d9dec4eb6854465e3c1ec9a24c1b8b56edcc11459",
-        "def71b4acef5f54f0314ff6b619e442971a50fead1e6c0272e79819d9d7a9a7e",
-        "c0ec5510b52c61208838f84bb8f5f1ab07f63d335d29ef69025cfbabb20f1e14", 6, 22),
+        "ec369e9195e0918a0011ee6f8ecfccb6967420a59972601e81440d15689f5ccf",
+        "b4fbabd0bb60ad83b4e93d7cd54fe90cd3e0d956b89c76c1c97c7f538b7afc5a",
+        "3ab3e37005d087a59d8aecf96beaa46835bc33f00177ae90c8bc2bcf5ef77d5f", 6, 22),
     "verification-evidence": (
         "012d0ee944423ef89d8c1439eb1ef332f3db8e4b2c1eaea1ebcbd834e4ec11ad",
         "94240f8cc3e7d50a55d3d0d2d7e2bfbb3d17b2ff587fd2991fc07213d78191a4",
@@ -41,7 +41,7 @@ BRIEFS = {
     "ready for review": (
         "Send PM ID and In review immediately. Verify passing smoke, changed paths and gaps. Exercise only "
         "uncovered user paths and failures. Never repeat valid smoke. Send PM ID, Pass/Fail and approved "
-        "evidence link for cards and release notes. Route defects directly to the responsible department. "
+        "evidence link for cards and release notes. Return defects to the assigned specialist. "
         "No routine Coordinator copies. Preserve scoped QA signoff."),
     "closure": (
         "Reconcile the authorized parent and entire approved board through PM against register, implementation, "
@@ -52,17 +52,17 @@ BRIEFS = {
         "off. Follow the full closure reference. Stop on gaps, changed head, missing authority or unmet gates."),
 }
 COMMON = (
-    " Honor holds, scope, preferences and exclusive claims. PM never tests. Report blockers with owner, next action "
-    "and exit criteria. One owner records each result before inputs change. Include criterion IDs, expected/actual, "
-    "failures, skips, gaps, revision, source hashes including generated/untracked inputs, fixtures, locks and resolved "
-    "dependencies, settings, tools, platform, hardware, command, report and artifact. No secrets. Share only approved "
-    "links. Label UI previews. Separate observations, tests and approvals. Preserve valid evidence across revisions. "
-    "Check changed inputs and downstream impact. Recheck only missing, conflicting or invalid coverage and affected "
-    "dependents. Verify legacy criteria against original evidence. Renew required gates on target. Only after slice "
-    "completion does QA loop remaining integrated regression until pass or blocked. Verify builds at milestones or "
-    "explicit request, matching inputs, artifact, toolchain and configuration. Honor clean-build gates. Builds prove "
-    "no tests. Require closure rules before handoff, review or merge. Preserve independent exact-head review, live "
-    "checks, opt-in merge and separate release and deployment authority. No approval implied."
+    " Honor scope, holds, preferences and exclusive claims. Workers never delegate. PM never tests. "
+    "Blockers need owner, next action and exit criteria. Before inputs change, one owner records criterion IDs, "
+    "expected/actual, failures, skips, gaps, revision, source hashes (include generated/untracked), fixtures, "
+    "locks, resolved dependencies, settings, tools, platform, hardware, command, report and artifact. "
+    "Approved links only. No secrets. Label UI previews. Separate observations, tests and approvals. "
+    "Reuse valid evidence across revisions. Verify legacy criteria against originals. Recheck only missing, "
+    "conflicting or invalid coverage and affected dependents after impact analysis. Renew target gates. "
+    "QA loops full regression only at project gate (default slice completion) until pass or blocked. "
+    "Build at milestones or explicit request. Match artifact, inputs, tools and config. Honor clean-build gates. "
+    "Builds prove no tests. Require closure rules before handoff, review or merge. Independent exact-head review, "
+    "live checks, opt-in merge, separate release and deployment authority. No approval implied."
 )
 
 
