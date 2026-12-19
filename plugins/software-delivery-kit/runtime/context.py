@@ -35,7 +35,7 @@ TOOLS = {
 OPTIONAL = {"get_context": {"budget", "operation", "scope"}}
 MANAGED_SKILLS = (
     "department-delegation", "normal-work", "swarm", "markdown-kanban", "optimization-coordinator",
-    "project-administration", "project-knowledge", "slice-operations", "slicehelm-update", "verification-evidence",
+    "project-administration", "project-knowledge", "slice-operations", "teamstaq-update", "verification-evidence",
     "context-efficiency", "slice-planning", "feedback-intake", "board-reconciliation", "pause-resume", "dev-shutdown", "rule-audit",
     "visual-qa", "ui-consistency", "accessibility", "performance-budget", "build-delivery", "installer-verification", "data-migration", "asset-provenance",
 )
@@ -212,7 +212,7 @@ def run(root, argv):
             command.add_argument("--model-dir", type=Path)
     args = vars(parser.parse_args(argv))
     action = args.pop("action")
-    model = args.pop("model_dir", None) or os.environ.get("SLICEHELM_MODEL_DIR")
+    model = args.pop("model_dir", None) or os.environ.get("TEAMSTAQ_MODEL_DIR")
     if action == "get-context" and args["budget"] is not None and not 1 <= args["budget"] <= 64000:
         parser.error("Budget must be between 1 and 64000.")
     if action in ("sync", "migrate", "metrics"):

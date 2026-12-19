@@ -78,7 +78,7 @@ def benchmark(encode):
                         prior.setdefault(row[0], None)
                 manual = len(encode("\n".join(prior)))
                 scoped = len(encode("\n".join(p["text"] for p in result["passages"])))
-                rows.append({"stage": name, "manual": manual, "slicehelm": scoped})
+                rows.append({"stage": name, "manual": manual, "teamstaq": scoped})
             return rows
 
 
@@ -86,4 +86,4 @@ if __name__ == "__main__":
     import tiktoken
     rows = benchmark(tiktoken.get_encoding("o200k_base").encode_ordinary)
     print(json.dumps({"stages": rows, "total": {k: sum(r[k] for r in rows)
-                                               for k in ("manual", "slicehelm")}}, indent=2))
+                                               for k in ("manual", "teamstaq")}}, indent=2))

@@ -1,4 +1,4 @@
-# Set up your project with SliceHelm
+# Set up your project with TeamStaq
 
 ## Start with the project owner
 

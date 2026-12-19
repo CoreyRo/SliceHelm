@@ -48,7 +48,7 @@ class ProjectContextTests(unittest.TestCase):
                      "Even an unrelated commit requires a fresh check", "UAT and build checks card-scoped"):
             for path in (*install.ALLOWLIST, *install.TEMPLATE_FILES):
                 self.assertNotIn(text, (ROOT / path).read_text(encoding="utf8"), path)
-        board = self.root / "SLICEHELM-CARDS.md"
+        board = self.root / "TEAMSTAQ-CARDS.md"
         subprocess.run([sys.executable, "-B", str(self.runtime.with_name("preferences.py")),
                         "--root", str(self.root), "--tracker", "markdown", "--github", "off",
                         "--dashboard", "off", "--mcp", "off", "--graphrag", "defer", "--qa-merge", "off"],
@@ -141,7 +141,7 @@ class ProjectContextTests(unittest.TestCase):
                 target.write_bytes(b"prior version")
             old.write_bytes(target.read_bytes())
         profile = self.root / ".delivery-kit/preferences.json"
-        board = self.root / "SLICEHELM-CARDS.md"
+        board = self.root / "TEAMSTAQ-CARDS.md"
         board.write_bytes(b"# Existing board\n")
         profile.write_bytes(json.dumps(dict(tracker="markdown", github="off", dashboard="off",
                                             graphrag="defer", mcp="off", qa_merge="off")).encode())

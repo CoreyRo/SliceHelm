@@ -1,8 +1,8 @@
 # Third-party notices
 
-SliceHelm uses the MIT license. See [LICENSE](LICENSE) for the project license. Each entry below records license information for the corresponding upstream project.
+TeamStaq uses the MIT license. See [LICENSE](LICENSE) for the project license. Each entry below records license information for the corresponding upstream project.
 
-[Credits](CREDITS.md) lists external tools, documentation, and projects referenced during research. SliceHelm's research references are acknowledgments of sources used for background. These upstream licenses describe the upstream projects. The core runtime uses the Python standard library supplied by the user's Python installation. Optional integrations and tools are obtained separately by their users.
+[Credits](CREDITS.md) lists external tools, documentation, and projects referenced during research. TeamStaq's research references are acknowledgments of sources used for background. These upstream licenses describe the upstream projects. The core runtime uses the Python standard library supplied by the user's Python installation. Optional integrations and tools are obtained separately by their users.
 
 | Upstream research project | License or verification status |
 | --- | --- |

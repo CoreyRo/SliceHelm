@@ -1,6 +1,6 @@
 # Automation recipes
 
-SliceHelm includes project-local cards and activity records, a loopback dashboard, an operational context compiler, an approved-file literal knowledge index, and evidence commands. Start with the [runtime guide](RUNTIME.md) and [operational context guide](CONTEXT.md). Local use needs no external tracker or model provider. The contracts below describe how to extend these features or maintain equivalent records by hand. Confirm the behavior of any adapter before relying on it. External sources and writes require approval for their specific targets.
+TeamStaq includes project-local cards and activity records, a loopback dashboard, an operational context compiler, an approved-file literal knowledge index, and evidence commands. Start with the [runtime guide](RUNTIME.md) and [operational context guide](CONTEXT.md). Local use needs no external tracker or model provider. The contracts below describe how to extend these features or maintain equivalent records by hand. Confirm the behavior of any adapter before relying on it. External sources and writes require approval for their specific targets.
 
 ## Tracker snapshots and deltas
 

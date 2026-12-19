@@ -14,13 +14,13 @@ A team member can paste one request into Codex or run one project-local bootstra
 | KIT-01.8 | GraphRAG setup prompt. The Coordinator explicitly asks whether to set up Microsoft GraphRAG, reviews the docs and a local provider option before execution, and records `deferred` or `verified` according to the outcome. |
 | KIT-01.9 | Integrated onboarding verification. Exercise setup from a clean target, check the handoff and consent boundary, and verify preview and basic install still work. |
 | KIT-01.10 | Capacity guidance. Document how to measure available capacity and choose worker limits for Normal Work and Swarm. Verify both skills point to the guidance and packaged copies match the canonical skills. |
-| KIT-01.11 | Update skill. Install and package `slicehelm-update`. Verify the packaged instructions match the canonical skill, preview changes to a previously installed project, and apply an approved update while preserving local edits and runtime state. |
+| KIT-01.11 | Update skill. Install and package `teamstaq-update`. Verify the packaged instructions match the canonical skill, preview changes to a previously installed project, and apply an approved update while preserving local edits and runtime state. |
 | KIT-01.12 | Setup preferences. Collect the setup choices together, save them locally, use them when resuming, and support reconfiguration. Exercise MCP opt-out and the Markdown and Linear tracker choices without contacting a remote service. |
-| KIT-01.13 | Markdown tracker skill. Install and package `markdown-kanban`. Verify the packaged instructions match the canonical skill and guide users through maintaining the board in `SLICEHELM-CARDS.md`. |
+| KIT-01.13 | Markdown tracker skill. Install and package `markdown-kanban`. Verify the packaged instructions match the canonical skill and guide users through maintaining the board in `TEAMSTAQ-CARDS.md`. |
 
 ## Card 1 onboarding
 
-Follow the [SliceHelm installation guide](INSTALL.md) to bootstrap the current project or install the optional native Codex plugin. The bootstrap configures MCP in the destination project, and Codex loads that configuration after project trust.
+Follow the [TeamStaq installation guide](INSTALL.md) to bootstrap the current project or install the optional native Codex plugin. The bootstrap configures MCP in the destination project, and Codex loads that configuration after project trust.
 Regenerate the packaged skills and templates with `python -B scripts/package_plugin.py` after editing their canonical copies. Check parity with `python -B scripts/package_plugin.py --check`.
 
 # KIT-02 — Repeatable delivery checks (1.2.0)
@@ -86,7 +86,7 @@ Local implementation evidence on `codex/pm-qa-routing`, based on `2b81edb`: `pyt
 
 # KIT-06 — OpenAI Plugin Directory readiness
 
-The SliceHelm Linear project owns the launch backlog under COR-135 (COR-136 through COR-151). The first decision is the distribution route. Submission and publication require separate owner approval.
+The TeamStaq Linear project owns the launch backlog under COR-135 (COR-136 through COR-151). The first decision is the distribution route. Submission and publication require separate owner approval.
 
 # KIT-07 — Workflow intelligence and operational context
 

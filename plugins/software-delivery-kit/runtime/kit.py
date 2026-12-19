@@ -1,4 +1,4 @@
-"""Command-line and stdio entry points for SliceHelm."""
+"""Command-line and stdio entry points for TeamStaq."""
 
 import argparse
 import importlib
@@ -72,7 +72,7 @@ def _tool_call(root, params):
         if not isinstance(value, str) or not value.strip() or len(value) > specification["maxLength"]:
             raise ValueError(f"Invalid argument: {key}.")
     if name in operational.TOOLS:
-        return operational.query(root, name, args, model_dir=os.environ.get("SLICEHELM_MODEL_DIR"))
+        return operational.query(root, name, args, model_dir=os.environ.get("TEAMSTAQ_MODEL_DIR"))
     if name == "search":
         knowledge = importlib.import_module("knowledge")
         return knowledge.search(root, args["query"], limit=5)
@@ -142,7 +142,7 @@ def mcp(root):
             result = {
                 "protocolVersion": requested if requested in PROTOCOLS else PROTOCOLS[-1],
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "slicehelm", "version": "1.0.0"},
+                "serverInfo": {"name": "teamstaq", "version": "1.0.0"},
             }
         elif method == "ping":
             result = {}
@@ -244,7 +244,7 @@ def main(argv=None):
         print(json.dumps(result, ensure_ascii=True, indent=2))
         return 2 if args.command == "start" and not result["started"] else 0
     except (ImportError, OSError, ValueError, KeyError, TypeError, sqlite3.Error) as exc:
-        print(f"SliceHelm: {exc}", file=sys.stderr)
+        print(f"TeamStaq: {exc}", file=sys.stderr)
         return 2
 
 

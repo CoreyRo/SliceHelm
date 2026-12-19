@@ -1,11 +1,11 @@
 {
-  "name": "slicehelm-marketplace",
+  "name": "teamstaq-marketplace",
   "interface": {
-    "displayName": "SliceHelm"
+    "displayName": "TeamStaq"
   },
   "plugins": [
     {
-      "name": "slicehelm",
+      "name": "teamstaq",
       "source": {
         "source": "local",
         "path": "./plugins/software-delivery-kit"

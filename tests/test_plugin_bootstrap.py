@@ -1,4 +1,4 @@
-"""Verify SliceHelm packaging and project-local installation."""
+"""Verify TeamStaq packaging and project-local installation."""
 
 from contextlib import redirect_stdout
 import hashlib
@@ -26,10 +26,10 @@ CLOSE = Path("skills/slice-operations/references/close.md")
 
 def make_archive(*, extra=None, omit_recent=False, omit_close=(), legacy=False):
     contents = BytesIO()
-    prefix = f"SliceHelm-{REVISION}/"
+    prefix = f"TeamStaq-{REVISION}/"
     plugin = ROOT / "plugins" / "software-delivery-kit"
     if not plugin.exists():
-        plugin = ROOT / "plugins" / "slicehelm"
+        plugin = ROOT / "plugins" / "teamstaq"
     with ZipFile(contents, "w") as archive:
         def add_file(path, base, side):
             relative = path.relative_to(base)
@@ -166,7 +166,7 @@ class BootstrapTests(unittest.TestCase):
             target = Path(directory).resolve()
             config = target / install.PROJECT_CONFIG
             config.parent.mkdir()
-            existing = b'[mcp_servers.slicehelm]\ncommand = "other"\n'
+            existing = b'[mcp_servers.teamstaq]\ncommand = "other"\n'
             config.write_bytes(existing)
             with self.assertRaises(install.InstallError):
                 run_bootstrap(target, payload)
@@ -240,12 +240,12 @@ class LocalSetupTests(unittest.TestCase):
 class PluginTests(unittest.TestCase):
     def test_marketplace_entry_and_packaged_assets(self):
         marketplace = json.loads((ROOT / ".agents/plugins/marketplace.json").read_bytes())
-        self.assertEqual(marketplace["name"], "slicehelm-marketplace")
+        self.assertEqual(marketplace["name"], "teamstaq-marketplace")
         self.assertEqual(len(marketplace["plugins"]), 1)
         entry = marketplace["plugins"][0]
         plugin = ROOT / entry["source"]["path"]
         manifest = json.loads((plugin / ".codex-plugin/plugin.json").read_bytes())
-        self.assertEqual(manifest["name"], "slicehelm")
+        self.assertEqual(manifest["name"], "teamstaq")
         self.assertEqual(manifest["name"], entry["name"])
         self.assertNotIn("mcpServers", manifest)
         self.assertFalse((plugin / ".mcp.json").exists())

@@ -1,6 +1,6 @@
 # Optional local semantic retrieval
 
-SliceHelm's context compiler can augment keyword retrieval with local BGE embeddings. Semantic retrieval is optional and applies only to eligible indexed passages. Required rules, source authority, explicit dependencies and acceptance gates remain deterministic.
+TeamStaq's context compiler can augment keyword retrieval with local BGE embeddings. Semantic retrieval is optional and applies only to eligible indexed passages. Required rules, source authority, explicit dependencies and acceptance gates remain deterministic.
 
 ## Prepare the local model
 
@@ -17,7 +17,7 @@ python kit.py context --root ./project sync --model-dir /approved/model-director
 python kit.py context --root ./project get-context --task "Export filtered orders" --role developer --model-dir /approved/model-directory
 ```
 
-Use the approved `SLICEHELM_MODEL_DIR` environment variable for a configured read-only MCP server's semantic retrieval. Populate vectors with the CLI before querying through MCP. Omit the model directory to use keyword retrieval alone. Additional CLI and MCP examples are in [operational context](CONTEXT.md).
+Use the approved `TEAMSTAQ_MODEL_DIR` environment variable for a configured read-only MCP server's semantic retrieval. Populate vectors with the CLI before querying through MCP. Omit the model directory to use keyword retrieval alone. Additional CLI and MCP examples are in [operational context](CONTEXT.md).
 
 ## Indexing and ranking
 

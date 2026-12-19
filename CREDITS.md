@@ -2,9 +2,9 @@
 
 Created by Corey Rodems ([@CoreyRo](https://github.com/CoreyRo)).
 
-SliceHelm uses the MIT license. See [LICENSE](LICENSE) for the project license.
+TeamStaq uses the MIT license. See [LICENSE](LICENSE) for the project license.
 
-See the [current catalog](README.md#operating-skills) for SliceHelm’s original workflow and optional skills. It also provides separate setup and onboarding instructions, templates, and a plugin. See the [setup guide](01-Setup.md).
+See the [current catalog](README.md#operating-skills) for TeamStaq’s original workflow and optional skills. It also provides separate setup and onboarding instructions, templates, and a plugin. See the [setup guide](01-Setup.md).
 
 ## Tools and references
 
@@ -16,7 +16,7 @@ See the [current catalog](README.md#operating-skills) for SliceHelm’s original
 
 ## Workflow research
 
-These acknowledgments credit the authors and projects that informed the workflow research. The kit's skills and examples are written for SliceHelm.
+These acknowledgments credit the authors and projects that informed the workflow research. The kit's skills and examples are written for TeamStaq.
 
 | Source | Topics reviewed |
 | --- | --- |

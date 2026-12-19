@@ -69,7 +69,7 @@ class OnboardingTests(unittest.TestCase):
             target = Path(directory).resolve()
             config = target / install.PROJECT_CONFIG
             config.parent.mkdir()
-            original = b'[mcp_servers.slicehelm]\ncommand = "other"\n'
+            original = b'[mcp_servers.teamstaq]\ncommand = "other"\n'
             config.write_bytes(original)
             with redirect_stdout(StringIO()) as output:
                 self.assertEqual(install.main([str(target), "--setup", "--no-mcp"]), 0)
@@ -125,7 +125,7 @@ class OnboardingTests(unittest.TestCase):
             target = Path(directory).resolve()
             config = target / install.PROJECT_CONFIG
             config.parent.mkdir()
-            config.write_text('[mcp_servers.slicehelm]\ncommand = "other"\n', encoding="utf-8")
+            config.write_text('[mcp_servers.teamstaq]\ncommand = "other"\n', encoding="utf-8")
             with redirect_stdout(StringIO()) as output, redirect_stderr(StringIO()) as errors:
                 self.assertEqual(install.main([str(target), "--setup"]), 1)
             self.assertIn("Installation stopped", errors.getvalue())

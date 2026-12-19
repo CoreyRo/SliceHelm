@@ -18,4 +18,4 @@ Use only when the user requests Swarm or explicitly opts into equivalent paralle
 
 For `EXPORT-01`, once the request and response contract is stable, one worker may own the download control and another the endpoint. They reserve the shared test environment for integrated verification after both changes are ready.
 
-[Worker capacity and Codex setup](https://github.com/CoreyRo/SliceHelm/blob/main/CAPACITY.md)
+[Worker capacity and Codex setup](https://github.com/CoreyRo/TeamStaq/blob/main/CAPACITY.md)

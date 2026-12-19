@@ -1,14 +1,14 @@
 ---
 name: delivery-kit-setup
-description: Set up or reconfigure SliceHelm in the approved current project with the owner's tracker and integration choices.
+description: Set up or reconfigure TeamStaq in the approved current project with the owner's tracker and integration choices.
 ---
 
-# Set up SliceHelm
+# Set up TeamStaq
 
 Paste this prompt into Codex with the intended project open.
 
 ```text
-Set up SliceHelm in the current project. Identify the project root, read its README and project instructions, and use the absolute path to that approved root as the installer target. If the root is ambiguous, ask me to identify it.
+Set up TeamStaq in the current project. Identify the project root, read its README and project instructions, and use the absolute path to that approved root as the installer target. If the root is ambiguous, ask me to identify it.
 
 Before running setup, ask me to choose all six preferences in one prompt and wait for my choices or approval of the defaults. Present these options together:
 - Tracker: Markdown Kanban (default, markdown) or Linear (linear).
@@ -20,21 +20,21 @@ Before running setup, ask me to choose all six preferences in one prompt and wai
 
 Make this chat the project's primary Coordinator and tell me to send subsequent project requests here. At setup and resume, ensure its title has exactly one leading ⭐, using mcp__codex_app__set_thread_title if supported and needed. Preserve the rest of the title and keep worker titles unchanged. If the title tool is unavailable or fails on the first attempt, give me the manual sidebar rename instructions and continue.
 
-Create a unique temporary directory outside the target project and clone https://github.com/CoreyRo/SliceHelm.git into it. Verify the clone's Git root and confirm its origin is exactly https://github.com/CoreyRo/SliceHelm.git. Review the clone's install.py and INSTALL.md. From the clone, run python install.py "TARGET" --setup, replacing TARGET with the approved absolute project root. Use python install.py "TARGET" --setup --no-mcp if MCP is off. Keep installation changes in the approved project. Preserve existing guidance and settings, and report any setup conflict.
+Create a unique temporary directory outside the target project and clone https://github.com/CoreyRo/TeamStaq.git into it. Verify the clone's Git root and confirm its origin is exactly https://github.com/CoreyRo/TeamStaq.git. Review the clone's install.py and INSTALL.md. From the clone, run python install.py "TARGET" --setup, replacing TARGET with the approved absolute project root. Use python install.py "TARGET" --setup --no-mcp if MCP is off. Keep installation changes in the approved project. Preserve existing guidance and settings, and report any setup conflict.
 
 Use --qa-merge on only with GitHub on and an explicit Yes from the owner. Otherwise save --qa-merge off. Missing qa_merge means off. Never auto-merge without both github and qa_merge on. Preserve required reviews and release gates.
 
 From the target root, save the actual six selected values. For the default choices, run:
 python .delivery-kit/runtime/preferences.py --root "TARGET" --tracker markdown --github off --dashboard off --mcp on --graphrag defer --qa-merge off
 
-This records six string selections in .delivery-kit/preferences.json. With the Markdown tracker, confirm that SLICEHELM-CARDS.md is present at the project root and use the markdown-kanban skill for tracker operations. With Linear, use the separately approved project. Verify the saved choices with:
+This records six string selections in .delivery-kit/preferences.json. With the Markdown tracker, confirm that TEAMSTAQ-CARDS.md is present at the project root and use the markdown-kanban skill for tracker operations. With Linear, use the separately approved project. Verify the saved choices with:
 python .delivery-kit/runtime/preferences.py --root "TARGET" --show
 
-Confirm the installed runtime's doctor command reports initialized as true. When MCP is on, inspect the project's .codex/config.toml and confirm the SliceHelm MCP server launches the installed runtime with an explicit root pointing to this project. Tell me how to use Codex's project trust controls and open a fresh session so Codex can load that MCP server. When MCP is off, skip MCP configuration, probes, and calls.
+Confirm the installed runtime's doctor command reports initialized as true. When MCP is on, inspect the project's .codex/config.toml and confirm the TeamStaq MCP server launches the installed runtime with an explicit root pointing to this project. Tell me how to use Codex's project trust controls and open a fresh session so Codex can load that MCP server. When MCP is off, skip MCP configuration, probes, and calls.
 
 Leave disabled integrations idle. With GitHub off, use local Git as needed and skip GitHub project actions, sync, and PRs. With dashboard off, skip dashboard generation and reporting. Use direct source search or local literal search when GraphRAG is deferred, pending, or blocked. A saved selection establishes my workflow preference. The explicit Yes authorizes eligible QA merges only. Get separate authorization for other remote project actions, provider setup, data disclosure, or possible cost. Leave credentials to me.
 
-Follow the installed AGENTS.md and any SliceHelm companion within project overrides.
+Follow the installed AGENTS.md and any TeamStaq companion within project overrides.
 Load context-efficiency for targeted handoffs, slice-planning for new work and
 pause-resume for interrupted work. Keep mutable context in approved local state.
 Honor holds. PM never tests. Reuse verified coverage and preserve mandatory gates.
