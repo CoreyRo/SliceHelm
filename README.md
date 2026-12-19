@@ -37,12 +37,12 @@ Describe what you want to ship. TeamStaq turns that goal into a plan and keeps e
 
 ## Start with Codex
 
-> TeamStaq was previously called SliceHelm. The repository, board filename and update commands still use the original name.
+> TeamStaq was previously called SliceHelm. The board filename and update commands still use the original name.
 
 Open a chat for your intended project in Codex and paste this request. Keep that chat as your **⭐ Coordinator** and send new work requests there so project decisions and delivery evidence stay together.
 
 ```text
-Act as my ⭐ Coordinator in this chat. Read INSTALL.md at https://github.com/CoreyRo/SliceHelm and ask for all six setup choices in one prompt. Then set up this project with my choices, preserve existing files, and verify setup.
+Act as my ⭐ Coordinator in this chat. Read INSTALL.md at https://github.com/CoreyRo/TeamStaq and ask for all six setup choices in one prompt. Then set up this project with my choices, preserve existing files, and verify setup.
 ```
 
 Codex needs access to the public source and permission to write in the project. The Coordinator asks once before setup about your tracker, GitHub, QA merge consent, dashboard, MCP and graph search. The defaults use project-local Markdown cards in `SLICEHELM-CARDS.md` and local MCP, with GitHub and the dashboard off and graph search deferred. The local workflow uses Python 3.10 or newer and needs no GitHub or Linear account. The [installation guide](INSTALL.md) covers direct Python use and manual Markdown setup.
@@ -173,7 +173,7 @@ In your **⭐ Coordinator** chat, say **“Update SliceHelm.”** The Coordinato
 If the project does not yet have the `slicehelm-update` skill, bootstrap it in the Coordinator chat with this request:
 
 ```text
-Fetch and read https://github.com/CoreyRo/SliceHelm/blob/main/.agents/skills/slicehelm-update/SKILL.md, then follow it to update SliceHelm in this project. Preserve local edits and verify the result.
+Fetch and read https://github.com/CoreyRo/TeamStaq/blob/main/.agents/skills/slicehelm-update/SKILL.md, then follow it to update SliceHelm in this project. Preserve local edits and verify the result.
 ```
 
 TeamStaq Normal Work defaults to up to four concurrent subagents when delegation is authorized. Configure Codex for seven or more if you plan to use Swarm. An explicit Swarm uses all seven slots when seven independent tasks are ready and capacity permits. If the limit is unset, Codex chooses its own default. [Worker capacity](CAPACITY.md) · [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
