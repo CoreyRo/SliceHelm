@@ -6,12 +6,29 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+from preferences import enabled_features
 from storage import initialized, locked_state, read_state
 
 STATUSES = ("backlog", "ready", "in_progress", "review", "done", "blocked")
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}")
 MAX_ROWS = 200
 MAX_TEXT = 4000
+
+
+def require_feature(features, name):
+    if name not in features:
+        raise ValueError(f"{name} is disabled in this project's mode.")
+
+
+def require_role(features, owner):
+    role = re.sub(r"[^a-z0-9]+", " ", owner.casefold()).strip()
+    roles = {"project management": "pm", "project manager": "pm", "quality assurance": "qa",
+             "release management": "release", "planner": "planning"}
+    matched = {roles.get(name, name) for name in ("pm", "qa", "release", "planning", "smoke", *roles)
+               if f" {name} " in f" {role} "}
+    for name in sorted(matched):
+        require_feature(features, name)
+    return matched
 
 
 def now():
@@ -84,12 +101,21 @@ def require_released(state, card_id):
         seen.add(card_id)
         if checkpoints.get(card_id, {}).get("holds"):
             raise ValueError(f"Explicit hold on {card_id}. Record owner authorization before resuming.")
+        if card_id in state.get("tasks", {}):
+            return
         card_id = get_card(state, card_id).get("parentId")
 
 
 def _add(state, args):
-    if not ID.fullmatch(args.id) or any(row["id"].casefold() == args.id.casefold() for row in state["issues"]):
+    if not ID.fullmatch(args.id) or args.id.casefold() in {
+        value.casefold() for value in [*state.get("tasks", {}), *(row["id"] for row in state["issues"])]
+    }:
         raise ValueError("Use a unique card ID containing letters, digits, dots, underscores or hyphens.")
+    if args.command == "task":
+        task = {"id": args.id, "title": _bounded(args.title), "acceptance": _bounded(args.acceptance)}
+        state.setdefault("tasks", {})[args.id] = task
+        event(state, "task_added", args.id)
+        return task
     parent = get_card(state, args.parent) if args.parent else {}
     dependencies = list(dict.fromkeys(args.blocked_by))
     for dependency in dependencies:
@@ -109,13 +135,13 @@ def _add(state, args):
     return card
 
 
-def _set_status(state, args):
+def _set_status(state, args, features):
     card = get_card(state, args.id)
     if card["status"] == args.value:
         return card
     if args.value in ("in_progress", "review", "done"):
         require_released(state, args.id)
-    if args.value == "in_progress":
+    if args.value == "in_progress" and "planning" in features:
         require_milestone(state, args.id)
     if args.value == "done" and state.get("coordination", {}).get("qa", {}).get(args.id, {}).get("result") == "fail":
         raise ValueError("Resolve the failed QA result before closing this card.")
@@ -188,11 +214,39 @@ def _overlaps(left, right):
     return a.is_relative_to(b) or b.is_relative_to(a)
 
 
-def _claim(root, state, args):
+def require_direct(features):
+    if "kanban" in features:
+        raise ValueError("Use the managed card workflow when kanban is enabled.")
+
+
+def invalidate_task(state, scope):
+    state["tasks"][scope].pop("smoke", None)
+    state.get("coordination", {}).get("qa", {}).pop(scope, None)
+
+
+def assign_task(state, scope, features, roles):
+    require_direct(features)
+    require_feature(features, "orchestration")
+    if "qa" in roles:
+        if task_report(state, scope, features)["next"] != "qa":
+            raise ValueError("Task is not ready for QA.")
+    else:
+        invalidate_task(state, scope)
+
+
+def _claim(root, state, args, features):
     if not ID.fullmatch(args.id) or any(not ID.fullmatch(resource) for resource in args.resource):
         raise ValueError("Use simple IDs for workers and resources.")
-    require_released(state, args.card)
-    require_milestone(state, args.card)
+    roles = require_role(features, args.id)
+    scope = args.card or args.task
+    require_released(state, scope)
+    if args.task:
+        assign_task(state, scope, features, roles)
+    else:
+        require_feature(features, "kanban")
+        get_card(state, scope)
+        if "planning" in features:
+            require_milestone(state, scope)
     files = list(dict.fromkeys(_project_path(root, path) for path in args.file))
     resources = list(dict.fromkeys(resource.casefold() for resource in args.resource))
     if not files and not resources:
@@ -207,18 +261,25 @@ def _claim(root, state, args):
         ):
             raise ValueError(f"Reservation overlaps active worker {worker['id']}.")
     worker = {
-        "id": args.id, "card": args.card, "status": "active", "files": files,
+        "id": args.id, "card": scope, "status": "active", "files": files,
         "resources": resources, "updatedAt": now(), "summary": _bounded(args.summary),
     }
     state["workers"] = [row for row in state["workers"] if row["id"] != args.id]
     state["workers"].append(worker)
-    event(state, "worker_claimed", args.card, worker=args.id)
+    event(state, "worker_claimed", scope, worker=args.id)
     return worker
 
 
-def _worker_update(state, args):
+def _worker_update(state, args, features):
     for worker in state["workers"]:
         if worker["id"] == args.id and worker["status"] == "active":
+            if args.action != "stop":
+                require_released(state, worker["card"])
+                require_role(features, args.id)
+                if worker["card"] in state.get("tasks", {}):
+                    require_direct(features)
+                else:
+                    require_feature(features, "kanban")
             worker["summary"] = _bounded(args.summary)
             worker["updatedAt"] = now()
             if args.action == "stop":
@@ -226,6 +287,28 @@ def _worker_update(state, args):
             event(state, f"worker_{args.action}", worker["card"], worker=args.id, summary=worker["summary"])
             return worker
     raise ValueError("Expected an active worker claim.")
+
+
+def task_report(state, task_id, features):
+    task = state["tasks"][task_id]
+    qa = state.get("coordination", {}).get("qa", {}).get(task_id)
+    workers = [worker for worker in state["workers"] if worker["card"] == task_id]
+    held = state.get("coordination", {}).get("checkpoints", {}).get(task_id, {}).get("holds", [])
+    if held:
+        next_step = "hold"
+    elif "kanban" in features or "orchestration" not in features:
+        next_step = "owner"
+    elif any(worker["status"] == "active" for worker in workers):
+        next_step = "implementation"
+    elif "smoke" in features and "smoke" not in task:
+        next_step = "smoke"
+    elif task.get("smoke", {}).get("result") == "fail" or (qa and qa["result"] == "fail"):
+        next_step = "blocked"
+    elif "qa" in features and not qa:
+        next_step = "qa"
+    else:
+        next_step = "owner"
+    return {"task": task, "workers": workers, "holds": held, "qa": qa, "next": next_step}
 
 
 def handoff(state, card_id):
@@ -263,6 +346,15 @@ def register(parsers):
         cli = parsers.add_parser(name, help=help_text)
         if name in ("packet", "start", "handoff"):
             cli.add_argument("id")
+    task = parsers.add_parser("task", help="coordinate an owner-ready task").add_subparsers(dest="action", required=True)
+    ready = task.add_parser("add")
+    ready.add_argument("id")
+    ready.add_argument("--title", required=True)
+    ready.add_argument("--acceptance", required=True)
+    smoke = task.add_parser("smoke")
+    smoke.add_argument("id")
+    smoke.add_argument("result", choices=("pass", "fail"))
+    smoke.add_argument("--evidence", required=True)
     card = parsers.add_parser("card", help="manage local cards").add_subparsers(dest="action", required=True)
     add = card.add_parser("add")
     add.add_argument("id")
@@ -277,7 +369,9 @@ def register(parsers):
     workers = parsers.add_parser("worker", help="reserve and release work").add_subparsers(dest="action", required=True)
     claim = workers.add_parser("claim")
     claim.add_argument("id")
-    claim.add_argument("--card", required=True)
+    scope = claim.add_mutually_exclusive_group(required=True)
+    scope.add_argument("--card")
+    scope.add_argument("--task")
     claim.add_argument("--file", action="append", default=[])
     claim.add_argument("--resource", action="append", default=[])
     claim.add_argument("--summary", required=True)
@@ -288,6 +382,18 @@ def register(parsers):
 
 
 def execute(root, args):
+    features = enabled_features(root)
+    if args.command in ("card", "status", "packet", "start"):
+        require_feature(features, "kanban")
+    if args.command == "start":
+        require_feature(features, "planning")
+    if args.command == "worker" and args.action != "stop":
+        require_feature(features, "orchestration")
+    if args.command == "task":
+        require_feature(features, "orchestration")
+        require_direct(features)
+        if args.action == "smoke":
+            require_feature(features, "smoke")
     if args.command in ("status", "packet", "handoff", "activity"):
         state = read_state(root)
         if args.command == "status":
@@ -295,6 +401,9 @@ def execute(root, args):
         if args.command == "packet":
             return packet(state, args.id)
         if args.command == "handoff":
+            if args.id in state.get("tasks", {}):
+                return task_report(state, args.id, features)
+            require_feature(features, "kanban")
             return handoff(state, args.id)
         return {"events": state["events"][-30:], "workers": state["workers"][-30:]}
     if not initialized(root):
@@ -302,8 +411,22 @@ def execute(root, args):
     with locked_state(root) as state:
         if args.command == "start":
             return _start(state, args.id)
+        if args.command == "task":
+            if args.action == "add":
+                return _add(state, args)
+            require_released(state, args.id)
+            if any(row["status"] == "active" and row["card"] == args.id for row in state["workers"]):
+                raise ValueError("Stop active workers before recording smoke evidence.")
+            invalidate_task(state, args.id)
+            state["tasks"][args.id]["smoke"] = {
+                "result": args.result, "evidence": _bounded(args.evidence), "at": now(),
+            }
+            event(state, "task_smoke", args.id, result=args.result)
+            return task_report(state, args.id, features)
         if args.command == "card":
-            return _add(state, args) if args.action == "add" else _set_status(state, args)
+            if args.action == "status" and args.value in ("review", "done"):
+                require_feature(features, "qa")
+            return _add(state, args) if args.action == "add" else _set_status(state, args, features)
         if args.command == "worker" and args.action == "claim":
-            return _claim(root, state, args)
-        return _worker_update(state, args)
+            return _claim(root, state, args, features)
+        return _worker_update(state, args, features)

@@ -5,6 +5,27 @@ Use Python 3.10 or newer. From a kit checkout, call
 The examples below use `kit.py` as shorthand for that entry point. Run commands
 from the approved project directory or pass `--root PROJECT` after the command.
 
+## Owner-ready tasks
+
+[Choose a workflow mode](INSTALL.md#workflow-modes) first. Orchestrator uses a local task reference rather than a board card or milestone. The following example assumes the owner supplies the scope and acceptance criteria. Use a project-relative file path.
+
+```sh
+python -B .delivery-kit/runtime/kit.py task add CSV-22 --title "Fix export" --acceptance "Only filtered rows download"
+python -B .delivery-kit/runtime/kit.py worker claim dev --task CSV-22 --file export.py --summary "Fix export filter"
+```
+
+After the developer has made the change and run the focused checks, stop the worker. Record the actual result and evidence. These commands record work and do not execute a test.
+
+```sh
+python -B .delivery-kit/runtime/kit.py worker stop dev --summary "Filter applied before serialization"
+python -B .delivery-kit/runtime/kit.py task smoke CSV-22 pass --evidence "Filtered sample exported 2 of 5 rows"
+python -B .delivery-kit/runtime/kit.py handoff CSV-22
+```
+
+Use `fail` with the observed failure when a check fails. Resolve blockers before proceeding. Orchestrator returns the result to the owner for QA and PRs. For Custom with independent QA enabled, hand off uncovered checks to QA and record the verdict with `kit.py coordination qa CSV-22 pass --evidence "Observed result"` or `fail`. No verdict grants merge authority.
+
+The remaining examples describe Full Studio. Skip procedures outside your active features. Use the managed card flow when Kanban is enabled.
+
 ## Set up and try one slice
 
 1. Run `python -B kit.py doctor --root PROJECT` to check the project-local

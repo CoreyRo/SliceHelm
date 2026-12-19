@@ -3,11 +3,17 @@ import argparse
 import json
 
 from storage import initialized, locked_state, read_state
-from workflow import ID, STATUSES, _bounded, get_card, now, packet, require_released
+from preferences import enabled_features
+from workflow import ID, STATUSES, _bounded, get_card, now, packet, require_feature, require_released, require_role
+from workflow import assign_task
 
 
 def register(state, scope, changed=None):
-    if changed:
+    if scope in state.get("tasks", {}):
+        if changed:
+            raise ValueError("Direct tasks have no child cards.")
+        cards = [dict(state["tasks"][scope], status="task")]
+    elif changed:
         if get_card(state, scope).get("parentId"):
             raise ValueError("Select a parent slice.")
         cards = [get_card(state, card) for card in dict.fromkeys(changed)]
@@ -43,6 +49,8 @@ def register(state, scope, changed=None):
 
 
 def findings(state, scope, rows):
+    if scope in state.get("tasks", {}):
+        return []
     records = state.get("coordination", {})
     problems = []
     issues = {card["id"]: card for card in state["issues"]}
@@ -152,7 +160,8 @@ def operate(state, options):
                           "status": {"review": "In Review"}.get(options.status, options.status.replace("_", " ").title())})
         return {"through": records.get("sequence", 0)}
     if op in ("assign", "unassign", "qa"):
-        get_card(state, options.card)
+        if options.card not in state.get("tasks", {}):
+            get_card(state, options.card)
         if op == "unassign":
             records.setdefault("assignments", {}).pop(options.card, None)
             return {"card": options.card, "owner": None}
@@ -231,6 +240,12 @@ def run(root, args):
     amendment.add_argument("--correct", action="store_true")
     amendment.add_argument("--retract", action="store_true")
     options = parser.parse_args(args)
+    features = enabled_features(root)
+    gates = {"assign": "orchestration", "qa": "qa", "reconcile": "kanban", "link-milestone": "planning",
+             "receipt": "pm", "receipts": "pm", "feedback": "pm", "feedback-show": "pm"}
+    if options.operation in gates:
+        require_feature(features, gates[options.operation])
+    roles = require_role(features, options.owner) if options.operation == "assign" else {"qa"}
     if not initialized(root):
         raise ValueError("Initialize the project before using coordination.")
     if options.operation in ("register", "reconcile", "resume", "feedback-show") or (
@@ -238,6 +253,14 @@ def run(root, args):
         result = operate(read_state(root), options)
     else:
         with locked_state(root) as state:
+            if options.operation in ("assign", "qa"):
+                if options.card in state.get("tasks", {}):
+                    require_released(state, options.card)
+                    assign_task(state, options.card, features, roles)
+                else:
+                    require_feature(features, "kanban")
+            if options.operation == "link-milestone" and options.slice in state.get("tasks", {}):
+                raise ValueError("Direct tasks have no milestone.")
             result = operate(state, options)
     print(json.dumps(result, ensure_ascii=False))
     return 0

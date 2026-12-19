@@ -6,7 +6,8 @@ import json
 import re
 
 from evidence import check_acceptance, changed_settings, describe_changes, project_path, revision, settings, snapshot
-from preferences import checked_path, read_preferences
+from preferences import checked_path, enabled_features, read_preferences
+from workflow import require_feature, require_released
 from storage import read_state
 
 
@@ -114,6 +115,12 @@ def run(root, args):
     parser.add_argument("--require-integrated", action="store_true")
     parser.add_argument("--readback", help="project-relative target lookup JSON")
     options = parser.parse_args(args)
+    features = enabled_features(root)
+    require_feature(features, "kanban")
+    if options.mode != "progress":
+        require_feature(features, "qa")
+    if options.mode == "release":
+        require_feature(features, "release")
     if (options.operation == "reconcile") != (options.readback is not None):
         parser.error("Supply --readback for reconcile only.")
     if not options.target_id.strip() or len(options.target_id) > 500:
@@ -126,6 +133,7 @@ def run(root, args):
         return 0
     head = revision(root)
     state = read_state(root)
+    require_released(state, options.scope)
     records = evidence_payload(state, root, options.scope, options.evidence, head,
                                options.mode, settings(options.setting))
     integrated_required = options.require_integrated or options.mode in {"completion", "release"}

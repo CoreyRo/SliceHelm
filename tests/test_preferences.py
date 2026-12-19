@@ -123,6 +123,64 @@ class PreferencesTests(unittest.TestCase):
         self.preferences.write_text(json.dumps({**DEFAULTS, "qa_merge": "on"}), encoding="utf-8")
         self.assertEqual(self.invoke("--show").returncode, 1)
 
+    def test_modes_and_legacy_feature_defaults(self):
+        runtime = runpy.run_path(str(SCRIPT))
+        enabled = runtime["enabled_features"]
+        all_features = frozenset(runtime["FEATURES"])
+        self.assertEqual(enabled(self.base), all_features)
+        self.assertEqual(enabled(self.root), all_features)
+        orchestrator = {**DEFAULTS, "mode": "orchestrator"}
+        self.assert_success(self.save(mode="orchestrator"), orchestrator)
+        self.assert_success(self.invoke("--show"), orchestrator)
+        self.assertEqual(enabled(self.root), {"orchestration", "smoke", "knowledge", "context"})
+        self.assertFalse(self.cards.exists())
+        self.assertEqual(self.save(mode="full-studio").returncode, 1)
+        self.assert_success(self.save("--reconfigure", mode="full-studio"), {**DEFAULTS, "mode": "full-studio"})
+        self.assertTrue(self.cards.exists())
+        self.assertEqual(enabled(self.root), all_features)
+        self.preferences.write_text(json.dumps(DEFAULTS), encoding="utf-8")
+        self.assertEqual(enabled(self.root), all_features)
+
+    def test_custom_features_and_reconfiguration(self):
+        enabled = runpy.run_path(str(SCRIPT))["enabled_features"]
+        custom = {**DEFAULTS, "mode": "custom", "features": []}
+        self.assert_success(self.save(mode="custom", features="none"), custom)
+        self.assertEqual(enabled(self.root), frozenset())
+        self.assert_success(self.save("--reconfigure", mcp="off"), {**custom, "mcp": "off"})
+        self.assertFalse(self.cards.exists())
+        chosen = {**custom, "features": ["kanban", "context"]}
+        self.assert_success(self.save("--reconfigure", mode="custom", features="context,kanban"), chosen)
+        self.assertEqual(enabled(self.root), {"kanban", "context"})
+        self.assertTrue(self.cards.exists())
+
+    def test_invalid_mode_inputs_and_stored_preferences(self):
+        enabled = runpy.run_path(str(SCRIPT))["enabled_features"]
+        for options in ({"mode": "invalid"}, {"features": "smoke"}, {"mode": "custom"},
+                        {"mode": "full-studio", "features": "none"},
+                        {"mode": "custom", "features": "qa,qa"},
+                        {"mode": "custom", "features": "unknown"}):
+            self.assertEqual(self.save(**options).returncode, 2)
+        self.assertEqual(self.invoke("--show", "--mode", "orchestrator").returncode, 2)
+        self.assertFalse(self.preferences.exists())
+        for invalid in ({"mode": []}, {"features": []}, {"mode": "custom"},
+                        {"mode": "custom", "features": "qa"},
+                        {"mode": "custom", "features": [[]]},
+                        {"mode": "custom", "features": ["qa", "qa"]},
+                        {"mode": "orchestrator", "github": "on", "qa_merge": "on"}):
+            self.preferences.write_text(json.dumps({**DEFAULTS, **invalid}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                enabled(self.root)
+
+    def test_qa_merge_requires_both_features(self):
+        for feature in ("qa", "release"):
+            rejected = self.save(mode="custom", features=feature, github="on", qa_merge="on")
+            self.assertEqual(rejected.returncode, 1)
+        allowed = {**DEFAULTS, "github": "on", "qa_merge": "on", "mode": "custom"}
+        self.assert_success(self.save(features="qa,release", **allowed), {**allowed, "features": ["qa", "release"]})
+        self.assert_success(self.save("--reconfigure", mode="orchestrator", github="on"),
+                            {**DEFAULTS, "mode": "orchestrator", "github": "on"})
+        self.assertFalse(self.cards.exists())
+
     def test_linear_does_not_create_cards(self):
         chosen = {**DEFAULTS, "tracker": "linear"}
         self.assert_success(self.save(tracker="linear"), chosen)

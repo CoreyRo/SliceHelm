@@ -7,7 +7,7 @@ description: Coordinate explicitly requested parallel execution for a bounded so
 
 Follow [context efficiency](../context-efficiency/SKILL.md) for context retrieval and worker reuse.
 
-Before assigning work, follow [PM intake and department routing](../department-delegation/SKILL.md). Wait for PM card IDs. PM never tests.
+Delegate only with orchestration enabled. Follow [mode-aware intake](../department-delegation/SKILL.md). Wait for card IDs only with Kanban enabled. PM never tests.
 
 Use only when the user requests Swarm or explicitly opts into equivalent parallel coordination for the current assignment. Gather the approved scope, expected outputs, dependencies, concurrency limit, and available resources. Prior authorizations expire with their assignment.
 

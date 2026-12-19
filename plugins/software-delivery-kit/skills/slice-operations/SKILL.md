@@ -5,7 +5,7 @@ description: Start, steer or close one software delivery slice. Verify all cards
 
 # Slice operations
 
-Honor saved preferences and the [selected tracker](../project-administration/SKILL.md). Skip disabled integrations. Follow [intake](../department-delegation/SKILL.md).
+Apply only enabled stages. For owner-managed planning or Kanban accept the approved task brief without requiring managed milestones or cards. Without release, hand evidence back for owner PRs and release. Honor saved preferences and the [selected tracker](../project-administration/SKILL.md). Skip disabled integrations. Follow [intake](../department-delegation/SKILL.md).
 
 Resolve one authorized parent ID. Confirm [milestone and child scope](../slice-planning/SKILL.md), exclusions, approvals, blockers, ownership and [verification](../verification-evidence/SKILL.md) before starting. Reconcile [board gaps](../board-reconciliation/SKILL.md). Hold unclear scope, unmet prerequisites and siblings.
 

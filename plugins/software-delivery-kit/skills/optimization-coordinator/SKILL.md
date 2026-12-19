@@ -5,7 +5,7 @@ description: Activate only when the project owner explicitly requests optimizati
 
 # Optimization Coordinator
 
-Before assigning work, follow [PM intake and department routing](../department-delegation/SKILL.md). Wait for PM card IDs. PM never tests.
+Delegate only with orchestration enabled. Follow [mode-aware intake](../department-delegation/SKILL.md). Wait for card IDs only with Kanban enabled. PM never tests.
 
 Remain dormant until explicitly activated. On resume, verify that the same authorization is still active. Honor pauses immediately. A new campaign requires fresh authorization.
 

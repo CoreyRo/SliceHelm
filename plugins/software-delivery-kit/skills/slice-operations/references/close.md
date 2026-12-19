@@ -1,5 +1,7 @@
 # Handoff, review and closure
 
+Without managed release, stop at owner handoff. Never merge through QA when QA or release is disabled. Preserve independent review, live checks and required approvals in every mode.
+
 Follow [card routing](../../department-delegation/SKILL.md) for handoff and [verification evidence](../../verification-evidence/SKILL.md) for test timing, reuse and evidence ownership.
 
 Use [board reconciliation](../../board-reconciliation/SKILL.md) to reconcile parent, children, milestone and dependencies from recorded changes and QA verdicts. Preserve required regression, build, approval and release gates.

@@ -147,9 +147,9 @@ confirmation is pending, or verification is incomplete. Record it as verified
 only after an approved index and sample query both succeed. Include the evidence.
 
 Follow the installed AGENTS.md and any TeamStaq companion within project overrides.
-Load context-efficiency for targeted handoffs, slice-planning for new work and
+Load context-efficiency only with context, slice-planning only with planning and
 pause-resume for interrupted work. Keep mutable context in approved local state.
-Honor holds. PM never tests. Reuse verified coverage and preserve mandatory gates.
+Apply only enabled procedures. Leave disabled responsibilities to the owner. Honor holds. PM never tests. Reuse verified coverage and preserve mandatory gates.
 Leave optimization dormant until explicitly activated by the owner.
 
 Check local context with the installed kit.py context get-index-health command.
@@ -159,6 +159,7 @@ TeamStaq GraphRAG guide:
 https://github.com/CoreyRo/TeamStaq/blob/main/04-GraphRAG-and-MCP.md
 """
 PREFERENCES_HANDOFF = """
+{mode_policy}
 Choose a tracker (markdown or linear), GitHub (on or off), dashboard (on or off),
 project MCP (on or off), and GraphRAG (local, existing, or defer). Ask together with them:
 May QA merge eligible PRs after required checks pass? No (default) or Yes.
@@ -170,10 +171,10 @@ project root with TARGET replaced by the approved root and the selected values.
 Choose MCP before installation and use --setup --no-mcp for a fresh install
 with MCP off. Saving preferences controls subsequent use of integrations.
 
-python .delivery-kit/runtime/preferences.py --root TARGET --tracker markdown --github off --dashboard off --mcp {mcp} --graphrag defer{merge_option}
+python .delivery-kit/runtime/preferences.py --root TARGET --tracker markdown --github off --dashboard off --mcp {mcp} --graphrag defer{merge_option}{mode_option}
 
 The command records the choices locally in .delivery-kit/preferences.json and
-creates TEAMSTAQ-CARDS.md for the Markdown tracker. To resume, read saved choices with
+creates TEAMSTAQ-CARDS.md only for enabled Markdown Kanban. To resume, read saved choices with
 `python .delivery-kit/runtime/preferences.py --root TARGET --show`. On request,
 rerun the setup preferences command with --reconfigure and the revised choices.
 """
@@ -246,6 +247,8 @@ def _archive_files(archive, commit):
         payload[path] = archive.read(member)
     _validate_close_reference(payload)
     _validate_workflow(payload)
+    if PREFERENCES_SCRIPT not in payload and b"enabled_features" in payload.get(PROJECT_KIT / "runtime/kit.py", b""):
+        raise InstallError("Mode-aware runtime requires preferences.py")
     return payload
 
 
@@ -456,7 +459,16 @@ def _setup(source, target, *, files, runtime, dry_run, no_mcp=False):
     preferences = "This pinned release predates saved onboarding preferences."
     if PREFERENCES_SCRIPT in files:
         supports_merge = b"qa_merge" in (target / PREFERENCES_SCRIPT).read_bytes()
+        supports_modes = b"enabled_features" in (target / PREFERENCES_SCRIPT).read_bytes()
         preferences = PREFERENCES_HANDOFF.format(
+            mode_option=" --mode full-studio" if supports_modes else "",
+            mode_policy=(
+                "Ask for --mode full-studio (default, all stages), orchestrator (developer coordination, "
+                "smoke, knowledge and context, owner handles planning, board, QA and releases) or custom. "
+                "Only custom requires --features with comma-separated planning,pm,kanban,orchestration,"
+                "smoke,qa,release,knowledge,context selections or none. Keep merge off without QA and release."
+                if supports_modes else "This pinned release uses the full workflow."
+            ),
             mcp="off" if no_mcp else "on",
             merge_option=" --qa-merge off" if supports_merge else "",
             merge_policy=(

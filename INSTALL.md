@@ -12,10 +12,11 @@ At initialization and resume, follow the [project administration skill](.agents/
 
 ## Choose project knowledge setup
 
-Before running setup, the Coordinator asks for all six choices in one prompt and waits for your reply. You can accept the defaults or override individual choices.
+Before running setup, the Coordinator asks for the workflow mode, any Custom features and all six integration choices in one prompt and waits for your reply. You can accept the defaults or override individual choices.
 
 | Setting | Choices | Default |
 | --- | --- | --- |
+| Workflow mode | `full-studio`, `orchestrator` or `custom` | `full-studio` |
 | Tracker | `markdown` (project-local cards) or `linear` | `markdown` |
 | GitHub integration | `on` or `off` | `off` |
 | Local dashboard | `on` or `off` | `off` |
@@ -30,6 +31,38 @@ For example, reply “Use the defaults, but turn MCP off.” Choosing an integra
 - **`local`** sets up graph search on your machine. Review and approve a file allowlist, then configure compatible private local chat and embedding endpoints. Validate the approved index and run a test query. [Guided local setup](KNOWLEDGE.md#guided-local-graphrag-setup)
 - **`existing`** uses an approved backend. Confirm its operator, exact project and corpus, authorized access, and where the queries and documents will go. Use its supported client to verify a scoped test query against an approved source. [Existing backend validation](KNOWLEDGE.md#connect-an-approved-existing-backend)
 - **`defer`** skips graph setup. The standard [SQLite context subsystem](CONTEXT.md), local literal search for explicitly indexed files and read-only MCP tools (when enabled) work without GraphRAG.
+
+## Workflow modes
+
+[Compare features](README.md#choose-how-much-of-the-workflow-to-hand-over). New projects default to Full Studio. Profiles without a mode keep the same behavior. Choose a mode alongside the existing six settings. Tracker selection stays dormant without Kanban. Leave QA merge off unless QA and release are both managed and separately authorized.
+
+After installation, run **one** command in the project root. The examples use local Markdown, no remote integrations and deferred GraphRAG. Match your saved integration choices. To change mode, add `--reconfigure` and supply the resulting settings, then verify with `--show`.
+
+```sh
+# Full Studio
+python .delivery-kit/runtime/preferences.py --root . --mode full-studio --tracker markdown --github off --dashboard off --mcp off --graphrag defer --qa-merge off
+# Orchestrator
+python .delivery-kit/runtime/preferences.py --root . --mode orchestrator --tracker markdown --github off --dashboard off --mcp off --graphrag defer --qa-merge off
+# Custom with development and QA, owner-managed board and PRs
+python .delivery-kit/runtime/preferences.py --root . --mode custom --features orchestration,smoke,qa,knowledge,context --tracker markdown --github off --dashboard off --mcp off --graphrag defer --qa-merge off
+python .delivery-kit/runtime/preferences.py --root . --show
+```
+
+Custom accepts a comma-separated list or `none`. Omitted responsibilities stay with you.
+
+| Feature | TeamStaq responsibility |
+| --- | --- |
+| `planning` | Break goals into milestones and slices |
+| `pm` | Coordinate intake and status updates |
+| `kanban` | Maintain the selected board |
+| `orchestration` | Delegate work and manage ownership |
+| `smoke` | Run focused developer checks |
+| `qa` | Verify uncovered cases and coordinate regression |
+| `release` | Prepare milestone builds, PRs and release records |
+| `knowledge` | Maintain and query project knowledge |
+| `context` | Retrieve targeted instructions for each role |
+
+Before changing a live project, reconcile open assignments and hand any newly disabled responsibility to the owner. Preserve boards, evidence and explicit holds. Mandatory project rules and approval gates always apply. A mode change alone never authorizes an integration or a release.
 
 ## Run the Python installer
 
@@ -49,9 +82,9 @@ After setup, run the preferences command from the target project's root. Replace
 python .delivery-kit/runtime/preferences.py --root "TARGET" --tracker markdown --github off --dashboard off --mcp on --graphrag defer --qa-merge off
 ```
 
-The command saves these six string choices in `.delivery-kit/preferences.json`. Markdown creates `TEAMSTAQ-CARDS.md` at the project root. Use [Markdown Kanban](.agents/skills/markdown-kanban/SKILL.md) to manage those cards. Linear becomes the tracker once access to the approved project is verified. [Integration guide](INTEGRATIONS.md)
+The command saves the selected preferences in `.delivery-kit/preferences.json`. With Kanban enabled, Markdown creates `TEAMSTAQ-CARDS.md` at the project root. With Kanban enabled, use [Markdown Kanban](.agents/skills/markdown-kanban/SKILL.md) to manage those cards. Linear becomes the tracker once access to the approved project is verified. [Integration guide](INTEGRATIONS.md)
 
-When resuming work, the Coordinator and skills read the saved preferences before using integrations. Run `python .delivery-kit/runtime/preferences.py --root "TARGET" --show` to inspect them. To change them, ask your Coordinator to reconfigure TeamStaq. Review the current choices, run the preferences command with `--reconfigure` and all six updated values, and apply the corresponding local configuration while preserving unrelated settings. Skip any disabled integration, even if it has an existing configuration. Preserve existing cards and confirm the authoritative tracker after a switch.
+When resuming work, the Coordinator and skills read the saved preferences before using integrations. Run `python .delivery-kit/runtime/preferences.py --root "TARGET" --show` to inspect them. To change them, ask your Coordinator to reconfigure TeamStaq. Review the current choices, run the preferences command with `--reconfigure` and the selected mode, any Custom features and all six updated settings, and apply the corresponding local configuration while preserving unrelated settings. Skip any disabled integration, even if it has an existing configuration. Preserve existing cards and confirm the authoritative tracker after a switch.
 
 The generated `.codex/config.toml` contains absolute interpreter and runtime paths, and the generated project marketplace points into `.delivery-kit/plugin`. The configured MCP tools read only the approved project root and accept no root override from tool arguments. These entries are specific to the target checkout and should not be shared as portable team configuration. For a Git target, keep `.codex/config.toml`, `.agents/plugins/marketplace.json`, and `.delivery-kit/` local with the `.git/info/exclude` file in that target repo when appropriate. The TeamStaq source repo `.agents/plugins/marketplace.json` is a separate tracked team catalog. `.git/info/exclude` only hides untracked files; if these settings are already tracked in a shared project, preserve the portable configuration and leave generated TeamStaq paths out of commits.
 

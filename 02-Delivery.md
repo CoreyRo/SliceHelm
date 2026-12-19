@@ -1,5 +1,7 @@
 # Deliver a vertical slice
 
+This guide describes Full Studio. Apply only [enabled responsibilities](INSTALL.md#workflow-modes). In Orchestrator start with [owner-ready tasks](RUNTIME.md#owner-ready-tasks) and return evidence to the owner. In Custom use the owner’s brief without planning, skip card prerequisites without Kanban and hand off disabled stages without claiming their checks passed.
+
 A slice lets a user achieve an observable outcome through normal inputs. Group work by product outcomes such as reporting or account management. Prioritize the next slice using feedback and actual dependencies. A milestone is an optional outcome marker.
 
 ## Plan the requested outcome
